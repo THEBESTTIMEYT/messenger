@@ -113,7 +113,7 @@ class LoginVC: UIViewController {
         let defaultServer = "https://matrix." + "beeper.com"
         serverField = makeField("رابط الخادم (Homeserver URL)", secure: false)
         serverField.keyboardType = .URL
-        serverField.text = MatrixSession.homeserverURL.isEmpty ? defaultServer : MatrixSession.homeserverURL
+        serverField.text = (MatrixSession.homeserverURL ?? "").isEmpty ? defaultServer : MatrixSession.homeserverURL
         scrollView.addSubview(serverField)
 
         usernameField = makeField("اسم المستخدم (اتركه فارغاً مع رمز syt_)", secure: false)
