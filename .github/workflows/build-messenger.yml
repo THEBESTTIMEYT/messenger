@@ -48,14 +48,10 @@ jobs:
           python3 - <<'PY'
           import pathlib
           p = pathlib.Path("elementold/RoomTimelineVC.swift")
-          lines = p.read_text().splitlines()
-          if len(lines) > 1502:
-              for idx in range(1490, 1504):
-                  if "let av" in lines[idx] or "var av" in lines[idx]:
-                      lines[idx] = lines[idx].replace("let av", "let av_dup").replace("var av", "var av_dup")
-                      break
-              lines[1501] = '            memberAvatars[userId] = (av as String? ?? "")'
-          p.write_text("\n".join(lines) + "\n")
+          txt = p.read_text()
+          txt = txt.replace('let av = content["avatar_url"] as? String, av.hasPrefix("mxc://"), memberAvatars[userId] != av', 'let avatarStr = content["avatar_url"] as? String, avatarStr.hasPrefix("mxc://"), memberAvatars[userId] != avatarStr')
+          txt = txt.replace('memberAvatars[userId] = av\n', 'memberAvatars[userId] = avatarStr\n')
+          p.write_text(txt)
           PY
 
           INC_FLAGS="-Ielementold"
