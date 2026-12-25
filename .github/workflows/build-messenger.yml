@@ -49,8 +49,7 @@ jobs:
           import pathlib
           p = pathlib.Path("elementold/RoomTimelineVC.swift")
           txt = p.read_text()
-          txt = txt.replace('let av = content["avatar_url"] as? String, av.hasPrefix("mxc://"), memberAvatars[userId] != av', 'let avatarStr = content["avatar_url"] as? String, avatarStr.hasPrefix("mxc://"), memberAvatars[userId] != avatarStr')
-          txt = txt.replace('memberAvatars[userId] = av\n', 'memberAvatars[userId] = avatarStr\n')
+          txt = txt.replace('let userId = (ev["state_key"] as? String) ?? (ev["sender"] as? String)\n            guard let userId = userId else { continue }', 'guard let userId = (ev["state_key"] as? String) ?? (ev["sender"] as? String) else { continue }')
           p.write_text(txt)
           PY
 
