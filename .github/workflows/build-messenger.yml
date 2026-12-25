@@ -52,12 +52,23 @@ jobs:
               global counter
               counter += 1
               indent, kw, var = m.group(1), m.group(2), m.group(3)
-              return f"{indent}let _tmp_{counter}_{var} = {var}; {kw} let {var} = _tmp_{counter}_{var}"
+              return f"{indent}let _tmp_{counter}_{var} = self.{var}; {kw} let {var} = _tmp_{counter}_{var}"
+
+          mc = pathlib.Path("elementold/MediaCache.swift")
+          mc_lines = mc.read_text().splitlines()
+          for i in range(215, min(235, len(mc_lines))):
+              if "if let data = data" in mc_lines[i]:
+                  mc_lines[i] = mc_lines[i].replace("if let data = data", "if let cachedData = self.data")
+                  for j in range(i+1, min(i+10, len(mc_lines))):
+                      mc_lines[j] = re.sub(r'\bdata\b', 'cachedData', mc_lines[j])
+                      if "}" in mc_lines[j]:
+                          break
+          mc.write_text("\n".join(mc_lines) + "\n")
 
           for p in pathlib.Path("elementold").rglob("*.swift"):
               txt = p.read_text()
               txt = txt.replace('let userId = (ev["state_key"] as? String) ?? (ev["sender"] as? String)\n            guard let userId = userId else { continue }', 'guard let userId = (ev["state_key"] as? String) ?? (ev["sender"] as? String) else { continue }')
-              txt = re.sub(r'([ \t]*)(if|guard)\s+let\s+(?!self\b)([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\3\b', repl, txt)
+              txt = re.sub(r'([ \t]*)(if|guard)\s+let\s+(?!self\b)([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\3\b', lambda m: f"{m.group(1)}let _tmp_{id(m)}_{m.group(3)} = {m.group(3)}; {m.group(2)} let {m.group(3)} = _tmp_{id(m)}_{m.group(3)}", txt)
               p.write_text(txt)
           PY
 
