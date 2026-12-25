@@ -12,13 +12,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select oldest available Xcode
-        run: |
-          OLDEST_XCODE=$(ls -d /Applications/Xcode*.app | sort | head -n 1)
-          echo "Using Xcode: $OLDEST_XCODE"
-          sudo xcode-select -s "$OLDEST_XCODE"
-          xcodebuild -version
-
       - name: Install Swift 5.6.3 & 5.1.5 Toolchains
         run: |
           sudo mkdir -p /Library/Developer/Toolchains
@@ -30,60 +23,76 @@ jobs:
           sudo installer -pkg /tmp/swift515.pkg -target /
           rm -f /tmp/swift563.pkg /tmp/swift515.pkg
 
-      - name: Install iOS 10.3 SDK & Enable armv7
+      - name: Download iOS 10.3 SDK
         run: |
           HOST="github"
           DOM="com"
           git clone --depth=1 --filter=blob:none --sparse "https://${HOST}.${DOM}/theos/sdks.git" /tmp/theos-sdks
           git -C /tmp/theos-sdks sparse-checkout set iPhoneOS10.3.sdk
-          XCODE_DEV=$(xcode-select -p)
-          XCODE_SDKS="$XCODE_DEV/Platforms/iPhoneOS.platform/Developer/SDKs"
-          sudo cp -R /tmp/theos-sdks/iPhoneOS10.3.sdk "$XCODE_SDKS/"
-          sudo /usr/libexec/PlistBuddy -c "Set :Version 18.5" "$XCODE_SDKS/iPhoneOS10.3.sdk/SDKSettings.plist"
-          sudo /usr/libexec/PlistBuddy -c "Set :CanonicalName iphoneos18.6" "$XCODE_SDKS/iPhoneOS10.3.sdk/SDKSettings.plist"
+          mkdir -p "$HOME/sdks"
+          cp -R /tmp/theos-sdks/iPhoneOS10.3.sdk "$HOME/sdks/"
           rm -rf /tmp/theos-sdks
 
-          PLATFORM_PLIST="$XCODE_DEV/Platforms/iPhoneOS.platform/Info.plist"
-          sudo /usr/libexec/PlistBuddy -c "Add :DefaultProperties:VALID_ARCHS string 'arm64 arm64e armv7 armv7s'" "$PLATFORM_PLIST" || sudo /usr/libexec/PlistBuddy -c "Set :DefaultProperties:VALID_ARCHS 'arm64 arm64e armv7 armv7s'" "$PLATFORM_PLIST"
-          sudo /usr/libexec/PlistBuddy -c "Add :OverrideProperties:VALID_ARCHS string 'arm64 arm64e armv7 armv7s'" "$PLATFORM_PLIST" || sudo /usr/libexec/PlistBuddy -c "Set :OverrideProperties:VALID_ARCHS 'arm64 arm64e armv7 armv7s'" "$PLATFORM_PLIST"
-
-          # إزالة قيد منع armv7 من مكتبة Xcode الداخلية
-          DEVTOOLS=$(find "$XCODE_DEV/.." -name "DevToolsCore" -type f | head -n 1)
-          if [ -n "$DEVTOOLS" ]; then
-            sudo perl -pi -e 's/The %\@ architecture is deprecated/The %\@ architecture is supported!/g' "$DEVTOOLS"
-            sudo codesign --force --sign - "$DEVTOOLS" || true
-          fi
-
-      - name: Build & Package Messenger IPA
+      - name: Compile ARMv7 Directly & Package IPA
         working-directory: elementold
         run: |
-          TOOLCHAIN_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" /Library/Developer/Toolchains/swift-5.6.3-RELEASE.xctoolchain/Info.plist)
+          SWIFTC="/Library/Developer/Toolchains/swift-5.6.3-RELEASE.xctoolchain/usr/bin/swiftc"
+          CLANG="/Library/Developer/Toolchains/swift-5.6.3-RELEASE.xctoolchain/usr/bin/clang"
           SWIFT515_LIB="/Library/Developer/Toolchains/swift-5.1.5-RELEASE.xctoolchain/usr/lib/swift/iphoneos"
-          XCODE_SDKS=$(xcode-select -p)/Platforms/iPhoneOS.platform/Developer/SDKs
+          SDK="$HOME/sdks/iPhoneOS10.3.sdk"
 
-          xcodebuild archive \
-            -project elementold.xcodeproj \
-            -scheme elementold \
-            -configuration Release \
-            -sdk "$XCODE_SDKS/iPhoneOS10.3.sdk" \
-            -arch armv7 \
-            ARCHS="armv7" \
-            VALID_ARCHS="armv7" \
-            ONLY_ACTIVE_ARCH=NO \
-            TOOLCHAINS="$TOOLCHAIN_ID" \
-            OTHER_SWIFT_FLAGS="-D IOS8_TARGET" \
-            IPHONEOS_DEPLOYMENT_TARGET=8.0 \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            -archivePath ./build/Messenger.xcarchive \
-            archive
+          APP_DIR="./build/Payload/Messenger.app"
+          mkdir -p "$APP_DIR/Frameworks" ./build/obj
 
-          APP_PATH="./build/Messenger.xcarchive/Products/Applications/elementold.app"
-          mkdir -p "$APP_PATH/Frameworks"
-          cp -f "$SWIFT515_LIB"/*.dylib "$APP_PATH/Frameworks/"
-          rm -f "$APP_PATH/Frameworks/libswiftMetal.dylib"
+          # جمع ملفات المشروع
+          SWIFT_FILES=$(find elementold -name "*.swift")
+          BRIDGING_HEADER=$(find elementold -name "*Bridging-Header.h" | head -n 1)
+          C_FILES=$(find elementold ThirdParty -name "*.c" -o -name "*.m" 2>/dev/null || true)
 
+          # ترجمة ملفات C / Objective-C إن وجدت
+          OBJ_LIST=""
+          for f in $C_FILES; do
+            obj="./build/obj/$(basename "$f").o"
+            "$CLANG" -target armv7-apple-ios8.0 -isysroot "$SDK" -Ielementold -IThirdParty -c "$f" -o "$obj" || true
+            [ -f "$obj" ] && OBJ_LIST="$OBJ_LIST $obj"
+          done
+
+          # البحث عن المكتبات الثابتة المدمجة (.a)
+          STATIC_LIBS=$(find . -name "*.a")
+
+          BRIDGE_FLAG=""
+          if [ -n "$BRIDGING_HEADER" ]; then
+            BRIDGE_FLAG="-import-objc-header $BRIDGING_HEADER"
+          fi
+
+          # ترجمة وربط التطبيق مباشرة لمعمارية armv7
+          "$SWIFTC" \
+            -target armv7-apple-ios8.0 \
+            -sdk "$SDK" \
+            -D IOS8_TARGET \
+            -O \
+            -Ielementold \
+            -L"$SWIFT515_LIB" \
+            $BRIDGE_FLAG \
+            $SWIFT_FILES \
+            $OBJ_LIST \
+            $STATIC_LIBS \
+            -framework UIKit -framework Foundation -framework CoreGraphics \
+            -framework Security -framework SystemConfiguration -framework CFNetwork \
+            -framework AudioToolbox -framework AVFoundation -framework CoreMedia \
+            -framework ImageIO -framework MobileCoreServices -framework QuartzCore \
+            -lz -lsqlite3 -lc++ \
+            -o "$APP_DIR/Messenger"
+
+          cp -f "$SWIFT515_LIB"/*.dylib "$APP_DIR/Frameworks/"
+          rm -f "$APP_DIR/Frameworks/libswiftMetal.dylib"
+
+          # نسخ الموارد و Info.plist
+          ORIG_PLIST=$(find elementold -name "Info.plist" | head -n 1)
+          cp -f "$ORIG_PLIST" "$APP_DIR/Info.plist"
+          find elementold -name "*.png" -o -name "*.storyboardc" -o -name "*.nib" | xargs -I{} cp -R {} "$APP_DIR/" 2>/dev/null || true
+
+          # رسم أيقونة الماسنجر المتدرجة وتحديث Info.plist
           python3 - <<'PY'
           import plistlib, struct, zlib, os
 
@@ -123,13 +132,14 @@ jobs:
               with open(path, "wb") as f:
                   f.write(png)
 
-          app_dir = "./build/Messenger.xcarchive/Products/Applications/elementold.app"
+          app_dir = "./build/Payload/Messenger.app"
           for name, sz in [("AppIcon60x60@2x.png", 120), ("AppIcon60x60@3x.png", 180), ("AppIcon76x76@2x.png", 152), ("AppIcon83.5x83.5@2x.png", 167)]:
               make_png(sz, os.path.join(app_dir, name))
 
           plist_path = os.path.join(app_dir, "Info.plist")
           with open(plist_path, "rb") as f:
               pl = plistlib.load(f)
+          pl["CFBundleExecutable"] = "Messenger"
           pl["CFBundleDisplayName"] = "Messenger"
           pl["CFBundleName"] = "Messenger"
           pl["MinimumOSVersion"] = "8.0"
@@ -140,10 +150,8 @@ jobs:
               plistlib.dump(pl, f)
           PY
 
-          plutil -convert binary1 "$APP_PATH/Info.plist"
-          find "$APP_PATH" -type f \( -perm +111 -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
-          mkdir -p ./build/Payload
-          cp -R "$APP_PATH" ./build/Payload/
+          plutil -convert binary1 "$APP_DIR/Info.plist"
+          find "$APP_DIR" -type f \( -perm +111 -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
           (cd ./build && zip -r -q Messenger-iOS935.ipa Payload)
 
       - name: Upload Messenger IPA
