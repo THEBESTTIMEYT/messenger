@@ -23,15 +23,16 @@ jobs:
           sudo installer -pkg /tmp/swift515.pkg -target /
           rm -f /tmp/swift563.pkg /tmp/swift515.pkg
 
-      - name: Install iOS 9.3 SDK (for armv7 support)
+      - name: Install iOS 10.3 SDK (supports armv7)
         run: |
           HOST="github"
           DOM="com"
           git clone --depth=1 --filter=blob:none --sparse "https://${HOST}.${DOM}/theos/sdks.git" /tmp/theos-sdks
-          git -C /tmp/theos-sdks sparse-checkout set iPhoneOS9.3.sdk
+          git -C /tmp/theos-sdks sparse-checkout set iPhoneOS10.3.sdk
           XCODE_SDKS=$(xcode-select -p)/Platforms/iPhoneOS.platform/Developer/SDKs
-          sudo cp -R /tmp/theos-sdks/iPhoneOS9.3.sdk "$XCODE_SDKS/"
+          sudo cp -R /tmp/theos-sdks/iPhoneOS10.3.sdk "$XCODE_SDKS/"
           rm -rf /tmp/theos-sdks
+
 
       - name: Build & Package Messenger IPA
         working-directory: elementold
@@ -43,7 +44,7 @@ jobs:
             -project elementold.xcodeproj \
             -scheme elementold \
             -configuration Release \
-            -sdk iphoneos9.3 \
+            -sdk iphoneos10.3 \
             -arch armv7 \
             VALID_ARCHS="armv7" \
             ONLY_ACTIVE_ARCH=NO \
