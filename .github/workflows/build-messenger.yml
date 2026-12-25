@@ -38,29 +38,30 @@ jobs:
         run: |
           SWIFTC="/Library/Developer/Toolchains/swift-5.6.3-RELEASE.xctoolchain/usr/bin/swiftc"
           CLANG="/Library/Developer/Toolchains/swift-5.6.3-RELEASE.xctoolchain/usr/bin/clang"
-          SWIFT515_LIB="/Library/Developer/Toolchains/swift-5.1.5-RELEASE.xctoolchain/usr/lib/swift/iphoneos"
+          SWIFT515_RES="/Library/Developer/Toolchains/swift-5.1.5-RELEASE.xctoolchain/usr/lib/swift"
+          SWIFT515_LIB="$SWIFT515_RES/iphoneos"
           SDK="$HOME/sdks/iPhoneOS10.3.sdk"
 
           APP_DIR="./build/Payload/Messenger.app"
           mkdir -p "$APP_DIR/Frameworks" ./build/obj
 
-          # إضافة import UIKit تلقائياً للملفات التي تعتمد على Prefix Header
-          python3 -c 'import pathlib; [p.write_text("import UIKit\n" + p.read_text()) for p in pathlib.Path("elementold").rglob("*.swift")]'
+          # جمع مسارات الترويسات (Headers) والمكتبات الثابتة (.a)
+          INC_FLAGS="-Ielementold"
+          for d in $(find ThirdParty elementold -type d 2>/dev/null); do
+            INC_FLAGS="$INC_FLAGS -I$d"
+          done
 
-          # جمع ملفات المشروع
           SWIFT_FILES=$(find elementold -name "*.swift")
           BRIDGING_HEADER=$(find elementold -name "*Bridging-Header.h" | head -n 1)
-          C_FILES=$(find elementold ThirdParty -name "*.c" -o -name "*.m" 2>/dev/null || true)
+          C_FILES=$(find elementold -name "*.c" -o -name "*.m" 2>/dev/null || true)
 
-          # ترجمة ملفات C / Objective-C إن وجدت
           OBJ_LIST=""
           for f in $C_FILES; do
             obj="./build/obj/$(basename "$f").o"
-            "$CLANG" -target armv7-apple-ios8.0 -isysroot "$SDK" -Ielementold -IThirdParty -c "$f" -o "$obj" || true
+            "$CLANG" -target armv7-apple-ios8.0 -isysroot "$SDK" $INC_FLAGS -c "$f" -o "$obj" || true
             [ -f "$obj" ] && OBJ_LIST="$OBJ_LIST $obj"
           done
 
-          # البحث عن المكتبات الثابتة المدمجة (.a)
           STATIC_LIBS=$(find . -name "*.a")
 
           BRIDGE_FLAG=""
@@ -68,15 +69,15 @@ jobs:
             BRIDGE_FLAG="-import-objc-header $BRIDGING_HEADER"
           fi
 
-          # ترجمة وربط التطبيق مباشرة لمعمارية armv7
+          # ترجمة التطبيق باستخدام تعريفات armv7 من Swift 5.1.5
           "$SWIFTC" \
             -swift-version 5 \
+            -resource-dir "$SWIFT515_RES" \
             -target armv7-apple-ios8.0 \
             -sdk "$SDK" \
             -D IOS8_TARGET \
             -O \
-            -Ielementold \
-            -IThirdParty \
+            $INC_FLAGS \
             -L"$SWIFT515_LIB" \
             $BRIDGE_FLAG \
             $SWIFT_FILES \
