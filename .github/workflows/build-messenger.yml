@@ -12,10 +12,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install build tools (ldid)
-        run: |
-          brew install ldid
-
       - name: Install Swift 5.6.3 & 5.1.5 Toolchains
         run: |
           sudo mkdir -p /Library/Developer/Toolchains
@@ -120,7 +116,7 @@ jobs:
           PY
 
           plutil -convert binary1 "$APP_PATH/Info.plist"
-          find "$APP_PATH" -type f \( -perm +111 -o -name "*.dylib" \) -exec ldid -S {} \;
+          find "$APP_PATH" -type f \( -perm +111 -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
           mkdir -p ./build/Payload
           cp -R "$APP_PATH" ./build/Payload/
           (cd ./build && zip -r -q Messenger-iOS935.ipa Payload)
