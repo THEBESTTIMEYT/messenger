@@ -23,7 +23,7 @@ jobs:
           sudo installer -pkg /tmp/swift515.pkg -target /
           rm -f /tmp/swift563.pkg /tmp/swift515.pkg
 
-      - name: Install iOS 10.3 SDK (supports armv7)
+      - name: Install iOS 10.3 SDK & Enable armv7
         run: |
           HOST="github"
           DOM="com"
@@ -34,6 +34,10 @@ jobs:
           sudo /usr/libexec/PlistBuddy -c "Set :Version 18.5" "$XCODE_SDKS/iPhoneOS10.3.sdk/SDKSettings.plist"
           sudo /usr/libexec/PlistBuddy -c "Set :CanonicalName iphoneos18.6" "$XCODE_SDKS/iPhoneOS10.3.sdk/SDKSettings.plist"
           rm -rf /tmp/theos-sdks
+
+          PLATFORM_PLIST=$(xcode-select -p)/Platforms/iPhoneOS.platform/Info.plist
+          sudo /usr/libexec/PlistBuddy -c "Add :DefaultProperties:VALID_ARCHS string 'arm64 arm64e armv7 armv7s'" "$PLATFORM_PLIST" || sudo /usr/libexec/PlistBuddy -c "Set :DefaultProperties:VALID_ARCHS 'arm64 arm64e armv7 armv7s'" "$PLATFORM_PLIST"
+          sudo /usr/libexec/PlistBuddy -c "Add :OverrideProperties:VALID_ARCHS string 'arm64 arm64e armv7 armv7s'" "$PLATFORM_PLIST" || sudo /usr/libexec/PlistBuddy -c "Set :OverrideProperties:VALID_ARCHS 'arm64 arm64e armv7 armv7s'" "$PLATFORM_PLIST"
 
       - name: Build & Package Messenger IPA
         working-directory: elementold
@@ -57,7 +61,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             -archivePath ./build/Messenger.xcarchive \
-            clean archive
+            archive
 
           APP_PATH="./build/Messenger.xcarchive/Products/Applications/elementold.app"
           mkdir -p "$APP_PATH/Frameworks"
