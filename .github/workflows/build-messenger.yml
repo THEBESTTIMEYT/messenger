@@ -44,6 +44,9 @@ jobs:
           APP_DIR="./build/Payload/Messenger.app"
           mkdir -p "$APP_DIR/Frameworks" ./build/obj
 
+          # إضافة import UIKit تلقائياً للملفات التي تعتمد على Prefix Header
+          python3 -c 'import pathlib; [p.write_text("import UIKit\n" + p.read_text()) for p in pathlib.Path("elementold").rglob("*.swift")]'
+
           # جمع ملفات المشروع
           SWIFT_FILES=$(find elementold -name "*.swift")
           BRIDGING_HEADER=$(find elementold -name "*Bridging-Header.h" | head -n 1)
@@ -67,11 +70,13 @@ jobs:
 
           # ترجمة وربط التطبيق مباشرة لمعمارية armv7
           "$SWIFTC" \
+            -swift-version 5 \
             -target armv7-apple-ios8.0 \
             -sdk "$SDK" \
             -D IOS8_TARGET \
             -O \
             -Ielementold \
+            -IThirdParty \
             -L"$SWIFT515_LIB" \
             $BRIDGE_FLAG \
             $SWIFT_FILES \
