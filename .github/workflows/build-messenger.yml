@@ -45,7 +45,18 @@ jobs:
           APP_DIR="./build/Payload/Messenger.app"
           mkdir -p "$APP_DIR/Frameworks" ./build/obj
 
-          sed -i '' 's/memberAvatars\[userId\] = av$/memberAvatars[userId] = av ?? ""/' elementold/RoomTimelineVC.swift
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path("elementold/RoomTimelineVC.swift")
+          lines = p.read_text().splitlines()
+          if len(lines) > 1502:
+              for idx in range(1490, 1504):
+                  if "let av" in lines[idx] or "var av" in lines[idx]:
+                      lines[idx] = lines[idx].replace("let av", "let av_dup").replace("var av", "var av_dup")
+                      break
+              lines[1501] = '            memberAvatars[userId] = (av as String? ?? "")'
+          p.write_text("\n".join(lines) + "\n")
+          PY
 
           INC_FLAGS="-Ielementold"
           for d in $(find ThirdParty elementold -type d 2>/dev/null); do
