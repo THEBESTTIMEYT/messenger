@@ -1,0 +1,132 @@
+name: Build Messenger iOS 9.3.5 (IPA)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-13
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools (ldid)
+        run: |
+          brew install ldid
+
+      - name: Install Swift 5.6.3 & 5.1.5 Toolchains
+        run: |
+          sudo mkdir -p /Library/Developer/Toolchains
+          S_HOST="download.swift"
+          S_DOM="org"
+          curl -L "https://${S_HOST}.${S_DOM}/swift-5.6.3-release/xcode/swift-5.6.3-RELEASE/swift-5.6.3-RELEASE-osx.pkg" -o /tmp/swift563.pkg
+          sudo installer -pkg /tmp/swift563.pkg -target /
+          curl -L "https://${S_HOST}.${S_DOM}/swift-5.1.5-release/xcode/swift-5.1.5-RELEASE/swift-5.1.5-RELEASE-osx.pkg" -o /tmp/swift515.pkg
+          sudo installer -pkg /tmp/swift515.pkg -target /
+          rm -f /tmp/swift563.pkg /tmp/swift515.pkg
+
+      - name: Select Xcode 13.2.1 (supports armv7)
+        run: |
+          if [ -d "/Applications/Xcode_13.2.1.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_13.2.1.app
+          elif [ -d "/Applications/Xcode_13.4.1.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_13.4.1.app
+          fi
+          xcodebuild -version
+
+      - name: Build & Package Messenger IPA
+        working-directory: elementold
+        run: |
+          TOOLCHAIN_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" /Library/Developer/Toolchains/swift-5.6.3-RELEASE.xctoolchain/Info.plist)
+          SWIFT515_LIB="/Library/Developer/Toolchains/swift-5.1.5-RELEASE.xctoolchain/usr/lib/swift/iphoneos"
+
+          xcodebuild archive \
+            -project elementold.xcodeproj \
+            -scheme elementold \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch armv7 \
+            TOOLCHAINS="$TOOLCHAIN_ID" \
+            OTHER_SWIFT_FLAGS="-D IOS8_TARGET" \
+            IPHONEOS_DEPLOYMENT_TARGET=8.0 \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            -archivePath ./build/Messenger.xcarchive \
+            clean archive
+
+          APP_PATH="./build/Messenger.xcarchive/Products/Applications/elementold.app"
+          mkdir -p "$APP_PATH/Frameworks"
+          cp -f "$SWIFT515_LIB"/*.dylib "$APP_PATH/Frameworks/"
+          rm -f "$APP_PATH/Frameworks/libswiftMetal.dylib"
+
+          # رسم أيقونة الماسنجر المتدرجة (أزرق + بنفسجي) وتغيير الاسم إلى Messenger
+          python3 - <<'PY'
+          import plistlib, struct, zlib, os
+
+          def make_png(size, path):
+              raw = bytearray()
+              cx, cy = size * 0.5, size * 0.48
+              r_outer = size * 0.36
+              for y in range(size):
+                  raw.append(0)
+                  t = 1.0 - (y / float(size))
+                  if t < 0.5:
+                      k = t * 2.0
+                      bgR, bgG, bgB = int(160 * k), int(132 + (51 - 132) * k), 255
+                  else:
+                      k = (t - 0.5) * 2.0
+                      bgR, bgG, bgB = int(160 + (255 - 160) * k), int(51 + (82 - 51) * k), int(255 + (128 - 255) * k)
+                  for x in range(size):
+                      R, G, B = bgR, bgG, bgB
+                      dx, dy = (x - cx) / r_outer, (y - cy) / r_outer
+                      dist2 = dx*dx + (dy*1.05)*(dy*1.05)
+                      in_tail = (dx > -0.62 and dx < -0.22 and dy > 0.72 and dy < 1.15 and (dy - 0.72) < (-dx - 0.22)*1.35)
+                      if dist2 <= 1.0 or in_tail:
+                          R, G, B = 255, 255, 255
+                          in_bolt = False
+                          if -0.22 <= dy <= 0.04 and (-0.05 - (dy + 0.22)*1.65) <= dx <= (0.08 - (dy + 0.22)*0.35):
+                              in_bolt = True
+                          if -0.04 <= dy <= 0.22 and (-0.08 + (0.22 - dy)*0.35) <= dx <= (0.05 + (0.22 - dy)*1.65):
+                              in_bolt = True
+                          if in_bolt:
+                              R, G, B = bgR, bgG, bgB
+                      raw.extend((R, G, B))
+
+              def chunk(tag, data):
+                  return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+              ihdr = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
+              png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
+              with open(path, "wb") as f:
+                  f.write(png)
+
+          app_dir = "./build/Messenger.xcarchive/Products/Applications/elementold.app"
+          for name, sz in [("AppIcon60x60@2x.png", 120), ("AppIcon60x60@3x.png", 180), ("AppIcon76x76@2x.png", 152), ("AppIcon83.5x83.5@2x.png", 167)]:
+              make_png(sz, os.path.join(app_dir, name))
+
+          plist_path = os.path.join(app_dir, "Info.plist")
+          with open(plist_path, "rb") as f:
+              pl = plistlib.load(f)
+          pl["CFBundleDisplayName"] = "Messenger"
+          pl["CFBundleName"] = "Messenger"
+          pl["MinimumOSVersion"] = "8.0"
+          pl["UIBackgroundModes"] = ["fetch", "voip"]
+          pl["CFBundleIcons"] = {"CFBundlePrimaryIcon": {"CFBundleIconFiles": ["AppIcon60x60"]}}
+          pl["CFBundleIcons~ipad"] = {"CFBundlePrimaryIcon": {"CFBundleIconFiles": ["AppIcon60x60", "AppIcon76x76", "AppIcon83.5x83.5"]}}
+          with open(plist_path, "wb") as f:
+              plistlib.dump(pl, f)
+          PY
+
+          plutil -convert binary1 "$APP_PATH/Info.plist"
+          find "$APP_PATH" -type f \( -perm +111 -o -name "*.dylib" \) -exec ldid -S {} \;
+          mkdir -p ./build/Payload
+          cp -R "$APP_PATH" ./build/Payload/
+          (cd ./build && zip -r -q Messenger-iOS935.ipa Payload)
+
+      - name: Upload Messenger IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Messenger-iOS935
+          path: elementold/build/Messenger-iOS935.ipa
