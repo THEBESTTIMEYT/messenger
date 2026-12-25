@@ -47,10 +47,17 @@ jobs:
 
           python3 - <<'PY'
           import pathlib, re
+          counter = 0
+          def repl(m):
+              global counter
+              counter += 1
+              indent, kw, var = m.group(1), m.group(2), m.group(3)
+              return f"{indent}let _tmp_{counter}_{var} = {var}; {kw} let {var} = _tmp_{counter}_{var}"
+
           for p in pathlib.Path("elementold").rglob("*.swift"):
               txt = p.read_text()
               txt = txt.replace('let userId = (ev["state_key"] as? String) ?? (ev["sender"] as? String)\n            guard let userId = userId else { continue }', 'guard let userId = (ev["state_key"] as? String) ?? (ev["sender"] as? String) else { continue }')
-              txt = re.sub(r'^([ \t]*)(if|guard)\s+let\s+(?!self\b)([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\3\b', r'\1let _tmp_\3 = \3; \2 let \3 = _tmp_\3', txt, flags=re.M)
+              txt = re.sub(r'^([ \t]*)(if|guard)\s+let\s+(?!self\b)([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\3\b', repl, txt, flags=re.M)
               p.write_text(txt)
           PY
 
@@ -170,4 +177,3 @@ jobs:
         with:
           name: Messenger-iOS935
           path: elementold/build/Messenger-iOS935.ipa
-
