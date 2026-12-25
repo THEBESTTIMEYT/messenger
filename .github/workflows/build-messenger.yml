@@ -32,7 +32,7 @@ jobs:
           XCODE_SDKS=$(xcode-select -p)/Platforms/iPhoneOS.platform/Developer/SDKs
           sudo cp -R /tmp/theos-sdks/iPhoneOS10.3.sdk "$XCODE_SDKS/"
           sudo /usr/libexec/PlistBuddy -c "Set :Version 18.5" "$XCODE_SDKS/iPhoneOS10.3.sdk/SDKSettings.plist"
-          sudo /usr/libexec/PlistBuddy -c "Set :CanonicalName iphoneos18.5" "$XCODE_SDKS/iPhoneOS10.3.sdk/SDKSettings.plist"
+          sudo /usr/libexec/PlistBuddy -c "Set :CanonicalName iphoneos18.6" "$XCODE_SDKS/iPhoneOS10.3.sdk/SDKSettings.plist"
           rm -rf /tmp/theos-sdks
 
       - name: Build & Package Messenger IPA
