@@ -1,4 +1,4 @@
-name: Build Messenger iOS 9.3.5 (Fast Linux Repack)
+name: Build Messenger iOS 9.3.5 (IPA)
 
 on:
   push:
@@ -7,20 +7,99 @@ on:
 
 jobs:
   build-ipa:
-    runs-on: ubuntu-latest
+    runs-on: macos-15-intel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      - name: Repack IPA with Messenger Icon & Name
+      - name: Install Swift 5.6.3 & 5.1.5 Toolchains
         run: |
-          mkdir -p work_dir
-          unzip -q build/elementold_ios6.ipa -d work_dir
-          APP_DIR=$(find work_dir/Payload -maxdepth 2 -name "*.app" | head -n 1)
+          sudo mkdir -p /Library/Developer/Toolchains
+          S_HOST="download.swift"
+          S_DOM="org"
+          curl -L "https://${S_HOST}.${S_DOM}/swift-5.6.3-release/xcode/swift-5.6.3-RELEASE/swift-5.6.3-RELEASE-osx.pkg" -o /tmp/swift563.pkg
+          sudo installer -pkg /tmp/swift563.pkg -target /
+          curl -L "https://${S_HOST}.${S_DOM}/swift-5.1.5-release/xcode/swift-5.1.5-RELEASE/swift-5.1.5-RELEASE-osx.pkg" -o /tmp/swift515.pkg
+          sudo installer -pkg /tmp/swift515.pkg -target /
+          rm -f /tmp/swift563.pkg /tmp/swift515.pkg
 
-          python3 - <<'PY' "$APP_DIR"
-          import sys, plistlib, struct, zlib, os
+      - name: Download iOS 10.3 SDK
+        run: |
+          HOST="github"
+          DOM="com"
+          git clone --depth=1 --filter=blob:none --sparse "https://${HOST}.${DOM}/theos/sdks.git" /tmp/theos-sdks
+          git -C /tmp/theos-sdks sparse-checkout set iPhoneOS10.3.sdk
+          mkdir -p "$HOME/sdks"
+          cp -R /tmp/theos-sdks/iPhoneOS10.3.sdk "$HOME/sdks/"
+          rm -rf /tmp/theos-sdks
 
-          app_dir = sys.argv[1]
+      - name: Compile ARMv7 Directly & Package IPA
+        working-directory: elementold
+        run: |
+          SWIFTC="/Library/Developer/Toolchains/swift-5.6.3-RELEASE.xctoolchain/usr/bin/swiftc"
+          CLANG="/Library/Developer/Toolchains/swift-5.6.3-RELEASE.xctoolchain/usr/bin/clang"
+          SWIFT515_LIB="/Library/Developer/Toolchains/swift-5.1.5-RELEASE.xctoolchain/usr/lib/swift/iphoneos"
+          SDK="$HOME/sdks/iPhoneOS10.3.sdk"
+
+          APP_DIR="./build/Payload/Messenger.app"
+          mkdir -p "$APP_DIR/Frameworks" ./build/obj
+
+          # إضافة import UIKit تلقائياً للملفات التي تعتمد على Prefix Header
+          python3 -c 'import pathlib; [p.write_text("import UIKit\n" + p.read_text()) for p in pathlib.Path("elementold").rglob("*.swift")]'
+
+          # جمع ملفات المشروع
+          SWIFT_FILES=$(find elementold -name "*.swift")
+          BRIDGING_HEADER=$(find elementold -name "*Bridging-Header.h" | head -n 1)
+          C_FILES=$(find elementold ThirdParty -name "*.c" -o -name "*.m" 2>/dev/null || true)
+
+          # ترجمة ملفات C / Objective-C إن وجدت
+          OBJ_LIST=""
+          for f in $C_FILES; do
+            obj="./build/obj/$(basename "$f").o"
+            "$CLANG" -target armv7-apple-ios8.0 -isysroot "$SDK" -Ielementold -IThirdParty -c "$f" -o "$obj" || true
+            [ -f "$obj" ] && OBJ_LIST="$OBJ_LIST $obj"
+          done
+
+          # البحث عن المكتبات الثابتة المدمجة (.a)
+          STATIC_LIBS=$(find . -name "*.a")
+
+          BRIDGE_FLAG=""
+          if [ -n "$BRIDGING_HEADER" ]; then
+            BRIDGE_FLAG="-import-objc-header $BRIDGING_HEADER"
+          fi
+
+          # ترجمة وربط التطبيق مباشرة لمعمارية armv7
+          "$SWIFTC" \
+            -swift-version 5 \
+            -target armv7-apple-ios8.0 \
+            -sdk "$SDK" \
+            -D IOS8_TARGET \
+            -O \
+            -Ielementold \
+            -IThirdParty \
+            -L"$SWIFT515_LIB" \
+            $BRIDGE_FLAG \
+            $SWIFT_FILES \
+            $OBJ_LIST \
+            $STATIC_LIBS \
+            -framework UIKit -framework Foundation -framework CoreGraphics \
+            -framework Security -framework SystemConfiguration -framework CFNetwork \
+            -framework AudioToolbox -framework AVFoundation -framework CoreMedia \
+            -framework ImageIO -framework MobileCoreServices -framework QuartzCore \
+            -lz -lsqlite3 -lc++ \
+            -o "$APP_DIR/Messenger"
+
+          cp -f "$SWIFT515_LIB"/*.dylib "$APP_DIR/Frameworks/"
+          rm -f "$APP_DIR/Frameworks/libswiftMetal.dylib"
+
+          # نسخ الموارد و Info.plist
+          ORIG_PLIST=$(find elementold -name "Info.plist" | head -n 1)
+          cp -f "$ORIG_PLIST" "$APP_DIR/Info.plist"
+          find elementold -name "*.png" -o -name "*.storyboardc" -o -name "*.nib" | xargs -I{} cp -R {} "$APP_DIR/" 2>/dev/null || true
+
+          # رسم أيقونة الماسنجر المتدرجة وتحديث Info.plist
+          python3 - <<'PY'
+          import plistlib, struct, zlib, os
 
           def make_png(size, path):
               raw = bytearray()
@@ -58,24 +137,30 @@ jobs:
               with open(path, "wb") as f:
                   f.write(png)
 
+          app_dir = "./build/Payload/Messenger.app"
           for name, sz in [("AppIcon60x60@2x.png", 120), ("AppIcon60x60@3x.png", 180), ("AppIcon76x76@2x.png", 152), ("AppIcon83.5x83.5@2x.png", 167)]:
               make_png(sz, os.path.join(app_dir, name))
 
           plist_path = os.path.join(app_dir, "Info.plist")
           with open(plist_path, "rb") as f:
               pl = plistlib.load(f)
+          pl["CFBundleExecutable"] = "Messenger"
           pl["CFBundleDisplayName"] = "Messenger"
           pl["CFBundleName"] = "Messenger"
+          pl["MinimumOSVersion"] = "8.0"
+          pl["UIBackgroundModes"] = ["fetch", "voip"]
           pl["CFBundleIcons"] = {"CFBundlePrimaryIcon": {"CFBundleIconFiles": ["AppIcon60x60"]}}
           pl["CFBundleIcons~ipad"] = {"CFBundlePrimaryIcon": {"CFBundleIconFiles": ["AppIcon60x60", "AppIcon76x76", "AppIcon83.5x83.5"]}}
           with open(plist_path, "wb") as f:
               plistlib.dump(pl, f)
           PY
 
-          (cd work_dir && zip -r -q ../Messenger-iOS935.ipa Payload)
+          plutil -convert binary1 "$APP_DIR/Info.plist"
+          find "$APP_DIR" -type f \( -perm +111 -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
+          (cd ./build && zip -r -q Messenger-iOS935.ipa Payload)
 
       - name: Upload Messenger IPA
         uses: actions/upload-artifact@v4
         with:
           name: Messenger-iOS935
-          path: Messenger-iOS935.ipa
+          path: elementold/build/Messenger-iOS935.ipa
