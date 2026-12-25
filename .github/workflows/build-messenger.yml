@@ -31,8 +31,9 @@ jobs:
           git -C /tmp/theos-sdks sparse-checkout set iPhoneOS10.3.sdk
           XCODE_SDKS=$(xcode-select -p)/Platforms/iPhoneOS.platform/Developer/SDKs
           sudo cp -R /tmp/theos-sdks/iPhoneOS10.3.sdk "$XCODE_SDKS/"
+          sudo /usr/libexec/PlistBuddy -c "Set :Version 11.0" "$XCODE_SDKS/iPhoneOS10.3.sdk/SDKSettings.plist"
+          sudo /usr/libexec/PlistBuddy -c "Set :CanonicalName iphoneos11.0" "$XCODE_SDKS/iPhoneOS10.3.sdk/SDKSettings.plist"
           rm -rf /tmp/theos-sdks
-
 
       - name: Build & Package Messenger IPA
         working-directory: elementold
@@ -44,7 +45,7 @@ jobs:
             -project elementold.xcodeproj \
             -scheme elementold \
             -configuration Release \
-            -sdk iphoneos10.3 \
+            -sdk iphoneos11.0 \
             -arch armv7 \
             VALID_ARCHS="armv7" \
             ONLY_ACTIVE_ARCH=NO \
