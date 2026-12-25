@@ -21,14 +21,14 @@ jobs:
           sudo installer -pkg /tmp/swift515.pkg -target /
           rm -f /tmp/swift515.pkg
 
-      - name: Download iOS 10.3 SDK
+      - name: Download iOS 13.0 SDK
         run: |
           HOST="github"
           DOM="com"
           git clone --depth=1 --filter=blob:none --sparse "https://${HOST}.${DOM}/theos/sdks.git" /tmp/theos-sdks
-          git -C /tmp/theos-sdks sparse-checkout set iPhoneOS10.3.sdk
+          git -C /tmp/theos-sdks sparse-checkout set iPhoneOS13.0.sdk
           mkdir -p "$HOME/sdks"
-          cp -R /tmp/theos-sdks/iPhoneOS10.3.sdk "$HOME/sdks/"
+          cp -R /tmp/theos-sdks/iPhoneOS13.0.sdk "$HOME/sdks/"
           rm -rf /tmp/theos-sdks
 
       - name: Compile ARMv7 Directly & Package IPA
@@ -38,12 +38,11 @@ jobs:
           CLANG="/Library/Developer/Toolchains/swift-5.1.5-RELEASE.xctoolchain/usr/bin/clang"
           SWIFT515_RES="/Library/Developer/Toolchains/swift-5.1.5-RELEASE.xctoolchain/usr/lib/swift"
           SWIFT515_LIB="$SWIFT515_RES/iphoneos"
-          SDK="$HOME/sdks/iPhoneOS10.3.sdk"
+          SDK="$HOME/sdks/iPhoneOS13.0.sdk"
 
           APP_DIR="./build/Payload/Messenger.app"
           mkdir -p "$APP_DIR/Frameworks" ./build/obj
 
-          # جمع مسارات الترويسات (Headers) والمكتبات الثابتة (.a)
           INC_FLAGS="-Ielementold"
           for d in $(find ThirdParty elementold -type d 2>/dev/null); do
             INC_FLAGS="$INC_FLAGS -I$d"
@@ -67,7 +66,6 @@ jobs:
             BRIDGE_FLAG="-import-objc-header $BRIDGING_HEADER"
           fi
 
-          # ترجمة التطبيق باستخدام مترجم ومكتبات Swift 5.1.5 المتوافقة تماماً
           "$SWIFTC" \
             -swift-version 5 \
             -resource-dir "$SWIFT515_RES" \
@@ -91,12 +89,10 @@ jobs:
           cp -f "$SWIFT515_LIB"/*.dylib "$APP_DIR/Frameworks/"
           rm -f "$APP_DIR/Frameworks/libswiftMetal.dylib"
 
-          # نسخ الموارد و Info.plist
           ORIG_PLIST=$(find elementold -name "Info.plist" | head -n 1)
           cp -f "$ORIG_PLIST" "$APP_DIR/Info.plist"
           find elementold -name "*.png" -o -name "*.storyboardc" -o -name "*.nib" | xargs -I{} cp -R {} "$APP_DIR/" 2>/dev/null || true
 
-          # رسم أيقونة الماسنجر المتدرجة وتحديث Info.plist
           python3 - <<'PY'
           import plistlib, struct, zlib, os
 
