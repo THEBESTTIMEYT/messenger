@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-ipa:
-    runs-on: macos-13
+   build-ipa:
+    runs-on: macos-15
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
