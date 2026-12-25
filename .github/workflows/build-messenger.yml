@@ -26,9 +26,9 @@ jobs:
           HOST="github"
           DOM="com"
           git clone --depth=1 --filter=blob:none --sparse "https://${HOST}.${DOM}/theos/sdks.git" /tmp/theos-sdks
-          git -C /tmp/theos-sdks sparse-checkout set iPhoneOS13.0.sdk
+          git -C /tmp/theos-sdks sparse-checkout set iPhoneOS13.4.sdk
           mkdir -p "$HOME/sdks"
-          cp -R /tmp/theos-sdks/iPhoneOS13.0.sdk "$HOME/sdks/"
+          cp -R /tmp/theos-sdks/iPhoneOS13.4.sdk "$HOME/sdks/"
           rm -rf /tmp/theos-sdks
 
       - name: Compile ARMv7 Directly & Package IPA
@@ -38,7 +38,7 @@ jobs:
           CLANG="/Library/Developer/Toolchains/swift-5.1.5-RELEASE.xctoolchain/usr/bin/clang"
           SWIFT515_RES="/Library/Developer/Toolchains/swift-5.1.5-RELEASE.xctoolchain/usr/lib/swift"
           SWIFT515_LIB="$SWIFT515_RES/iphoneos"
-          SDK="$HOME/sdks/iPhoneOS13.0.sdk"
+          SDK="$HOME/sdks/iPhoneOS13.4.sdk"
 
           APP_DIR="./build/Payload/Messenger.app"
           mkdir -p "$APP_DIR/Frameworks" ./build/obj
