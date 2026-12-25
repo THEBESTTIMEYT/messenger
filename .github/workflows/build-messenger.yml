@@ -50,7 +50,7 @@ jobs:
           for p in pathlib.Path("elementold").rglob("*.swift"):
               txt = p.read_text()
               txt = txt.replace('let userId = (ev["state_key"] as? String) ?? (ev["sender"] as? String)\n            guard let userId = userId else { continue }', 'guard let userId = (ev["state_key"] as? String) ?? (ev["sender"] as? String) else { continue }')
-              txt = re.sub(r'\b(if|guard)\s+let\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\2\b', r'\1 let \2 = Optional(\2).flatMap { $0 }', txt)
+              txt = re.sub(r'\b(if|guard)\s+let\s+(?!self\b)([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\2\b', r'\1 let \2 = (Optional(\2).flatMap({ $0 }))', txt)
               p.write_text(txt)
           PY
 
