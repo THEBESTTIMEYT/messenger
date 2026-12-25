@@ -45,7 +45,7 @@ jobs:
           APP_DIR="./build/Payload/Messenger.app"
           mkdir -p "$APP_DIR/Frameworks" ./build/obj
 
-          python3 -c 'import pathlib; p=pathlib.Path("elementold/RoomTimelineVC.swift"); p.write_text(p.read_text().replace("memberAvatars[userId] = av\n", "memberAvatars[userId] = av!\n"))'
+          sed -i '' 's/memberAvatars\[userId\] = av$/memberAvatars[userId] = av ?? ""/' elementold/RoomTimelineVC.swift
 
           INC_FLAGS="-Ielementold"
           for d in $(find ThirdParty elementold -type d 2>/dev/null); do
