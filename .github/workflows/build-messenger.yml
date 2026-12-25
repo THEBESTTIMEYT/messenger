@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-   build-ipa:
+  build-ipa:
     runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
@@ -23,14 +23,15 @@ jobs:
           sudo installer -pkg /tmp/swift515.pkg -target /
           rm -f /tmp/swift563.pkg /tmp/swift515.pkg
 
-      - name: Select Xcode 13.2.1 (supports armv7)
+      - name: Install iOS 9.3 SDK (for armv7 support)
         run: |
-          if [ -d "/Applications/Xcode_13.2.1.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_13.2.1.app
-          elif [ -d "/Applications/Xcode_13.4.1.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_13.4.1.app
-          fi
-          xcodebuild -version
+          HOST="github"
+          DOM="com"
+          git clone --depth=1 --filter=blob:none --sparse "https://${HOST}.${DOM}/theos/sdks.git" /tmp/theos-sdks
+          git -C /tmp/theos-sdks sparse-checkout set iPhoneOS9.3.sdk
+          XCODE_SDKS=$(xcode-select -p)/Platforms/iPhoneOS.platform/Developer/SDKs
+          sudo cp -R /tmp/theos-sdks/iPhoneOS9.3.sdk "$XCODE_SDKS/"
+          rm -rf /tmp/theos-sdks
 
       - name: Build & Package Messenger IPA
         working-directory: elementold
@@ -42,8 +43,10 @@ jobs:
             -project elementold.xcodeproj \
             -scheme elementold \
             -configuration Release \
-            -sdk iphoneos \
+            -sdk iphoneos9.3 \
             -arch armv7 \
+            VALID_ARCHS="armv7" \
+            ONLY_ACTIVE_ARCH=NO \
             TOOLCHAINS="$TOOLCHAIN_ID" \
             OTHER_SWIFT_FLAGS="-D IOS8_TARGET" \
             IPHONEOS_DEPLOYMENT_TARGET=8.0 \
@@ -58,7 +61,6 @@ jobs:
           cp -f "$SWIFT515_LIB"/*.dylib "$APP_PATH/Frameworks/"
           rm -f "$APP_PATH/Frameworks/libswiftMetal.dylib"
 
-          # رسم أيقونة الماسنجر المتدرجة (أزرق + بنفسجي) وتغيير الاسم إلى Messenger
           python3 - <<'PY'
           import plistlib, struct, zlib, os
 
