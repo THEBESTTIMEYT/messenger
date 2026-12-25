@@ -12,16 +12,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Swift 5.6.3 & 5.1.5 Toolchains
+      - name: Install Swift 5.1.5 Toolchain
         run: |
           sudo mkdir -p /Library/Developer/Toolchains
           S_HOST="download.swift"
           S_DOM="org"
-          curl -L "https://${S_HOST}.${S_DOM}/swift-5.6.3-release/xcode/swift-5.6.3-RELEASE/swift-5.6.3-RELEASE-osx.pkg" -o /tmp/swift563.pkg
-          sudo installer -pkg /tmp/swift563.pkg -target /
           curl -L "https://${S_HOST}.${S_DOM}/swift-5.1.5-release/xcode/swift-5.1.5-RELEASE/swift-5.1.5-RELEASE-osx.pkg" -o /tmp/swift515.pkg
           sudo installer -pkg /tmp/swift515.pkg -target /
-          rm -f /tmp/swift563.pkg /tmp/swift515.pkg
+          rm -f /tmp/swift515.pkg
 
       - name: Download iOS 10.3 SDK
         run: |
@@ -36,8 +34,8 @@ jobs:
       - name: Compile ARMv7 Directly & Package IPA
         working-directory: elementold
         run: |
-        SWIFTC="/Library/Developer/Toolchains/swift-5.1.5-RELEASE.xctoolchain/usr/bin/swiftc"
-          CLANG="/Library/Developer/Toolchains/swift-5.6.3-RELEASE.xctoolchain/usr/bin/clang"
+          SWIFTC="/Library/Developer/Toolchains/swift-5.1.5-RELEASE.xctoolchain/usr/bin/swiftc"
+          CLANG="/Library/Developer/Toolchains/swift-5.1.5-RELEASE.xctoolchain/usr/bin/clang"
           SWIFT515_RES="/Library/Developer/Toolchains/swift-5.1.5-RELEASE.xctoolchain/usr/lib/swift"
           SWIFT515_LIB="$SWIFT515_RES/iphoneos"
           SDK="$HOME/sdks/iPhoneOS10.3.sdk"
@@ -69,7 +67,7 @@ jobs:
             BRIDGE_FLAG="-import-objc-header $BRIDGING_HEADER"
           fi
 
-          # ترجمة التطبيق باستخدام تعريفات armv7 من Swift 5.1.5
+          # ترجمة التطبيق باستخدام مترجم ومكتبات Swift 5.1.5 المتوافقة تماماً
           "$SWIFTC" \
             -swift-version 5 \
             -resource-dir "$SWIFT515_RES" \
