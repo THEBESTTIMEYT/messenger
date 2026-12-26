@@ -47,6 +47,27 @@ jobs:
 
           python3 - <<'PY'
           import pathlib, re
+
+          mc = pathlib.Path("elementold/MediaCache.swift")
+          mc_txt = mc.read_text()
+          idx = mc_txt.find("if let data = data")
+          if idx != -1:
+              brace_start = mc_txt.find("{", idx)
+              depth = 0
+              end_idx = brace_start
+              for pos in range(brace_start, len(mc_txt)):
+                  if mc_txt[pos] == "{":
+                      depth += 1
+                  elif mc_txt[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          end_idx = pos
+                          break
+              body = mc_txt[brace_start:end_idx+1]
+              body = re.sub(r'\bdata\b', 'unwrappedData', body)
+              mc_txt = mc_txt[:idx] + "if let unwrappedData = data " + body + mc_txt[end_idx+1:]
+              mc.write_text(mc_txt)
+
           counter = 0
           def repl(m):
               global counter
