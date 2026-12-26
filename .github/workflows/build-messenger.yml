@@ -49,24 +49,15 @@ jobs:
           import pathlib, re
 
           mc = pathlib.Path("elementold/MediaCache.swift")
-          mc_txt = mc.read_text()
-          idx = mc_txt.find("if let data = data")
-          if idx != -1:
-              brace_start = mc_txt.find("{", idx)
-              depth = 0
-              end_idx = brace_start
-              for pos in range(brace_start, len(mc_txt)):
-                  if mc_txt[pos] == "{":
-                      depth += 1
-                  elif mc_txt[pos] == "}":
-                      depth -= 1
-                      if depth == 0:
-                          end_idx = pos
-                          break
-              body = mc_txt[brace_start:end_idx+1]
-              body = re.sub(r'\bdata\b', 'unwrappedData', body)
-              mc_txt = mc_txt[:idx] + "if let unwrappedData = data " + body + mc_txt[end_idx+1:]
-              mc.write_text(mc_txt)
+          mc_lines = mc.read_text().splitlines()
+          for i, line in enumerate(mc_lines):
+              if "let data = data" in line and "guard" in line:
+                  m = re.search(r'else\s*\{[^}]*\}', line)
+                  else_clause = m.group(0) if m else "else { return }"
+                  indent = re.match(r'^[ \t]*', line).group(0)
+                  before = re.sub(r',\s*let\s+data\s*=\s*data', '', line)
+                  mc_lines[i] = f"{before}\n{indent}guard let unwrappedData = data {else_clause}\n{indent}let data = unwrappedData"
+          mc.write_text("\n".join(mc_lines) + "\n")
 
           counter = 0
           def repl(m):
