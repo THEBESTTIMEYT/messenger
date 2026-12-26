@@ -49,17 +49,12 @@ jobs:
           import pathlib, re
 
           mc = pathlib.Path("elementold/MediaCache.swift")
-          mc_lines = mc.read_text().splitlines()
-          for i in range(210, min(255, len(mc_lines))):
-              if "guard let data =" in mc_lines[i]:
-                  mc_lines[i] = mc_lines[i].replace("guard let data =", "guard let primaryData =")
-              if "if let data = data" in mc_lines[i]:
-                  mc_lines[i] = mc_lines[i].replace("if let data = data", "if let unwrappedData = primaryData")
-                  for j in range(i+1, min(i+15, len(mc_lines))):
-                      mc_lines[j] = re.sub(r'\bdata\b', 'unwrappedData', mc_lines[j])
-                      if "}" in mc_lines[j]:
-                          break
-          mc.write_text("\n".join(mc_lines) + "\n")
+          mc_txt = mc.read_text()
+          mc_txt = mc_txt.replace("guard let data =", "guard let primaryData =")
+          mc_txt = mc_txt.replace("if let data = data", "if let unwrappedData = primaryData")
+          mc_txt = mc_txt.replace("MediaCache.record(\"ok (\\(data.count)B", "MediaCache.record(\"ok (\\(data!.count)B")
+          mc_txt = mc_txt.replace("(data as NSData).write(toFile: diskPath", "(data! as NSData).write(toFile: diskPath")
+          mc.write_text(mc_txt)
 
           counter = 0
           def repl(m):
