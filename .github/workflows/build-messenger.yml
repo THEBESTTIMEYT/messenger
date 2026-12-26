@@ -88,7 +88,7 @@ jobs:
           OBJ_LIST=""
           for f in $C_FILES; do
             obj="./build/obj/$(basename "$f").o"
-            "$CLANG" -target armv7-apple-ios8.0 -isysroot "$SDK" $INC_FLAGS -c "$f" -o "$obj" || true
+            "$CLANG" -target armv7-apple-ios9.0 -isysroot "$SDK" $INC_FLAGS -c "$f" -o "$obj" || true
             [ -f "$obj" ] && OBJ_LIST="$OBJ_LIST $obj"
           done
 
@@ -102,7 +102,7 @@ jobs:
           "$SWIFTC" \
             -swift-version 5 \
             -resource-dir "$SWIFT515_RES" \
-            -target armv7-apple-ios8.0 \
+            -target armv7-apple-ios9.0 \
             -sdk "$SDK" \
             -D IOS8_TARGET \
             -Onone \
@@ -175,7 +175,7 @@ jobs:
           pl["CFBundleExecutable"] = "Messenger"
           pl["CFBundleDisplayName"] = "Messenger"
           pl["CFBundleName"] = "Messenger"
-          pl["MinimumOSVersion"] = "8.0"
+          pl["MinimumOSVersion"] = "9.0"
           pl["UIBackgroundModes"] = ["fetch", "voip"]
           pl["CFBundleIcons"] = {"CFBundlePrimaryIcon": {"CFBundleIconFiles": ["AppIcon60x60"]}}
           pl["CFBundleIcons~ipad"] = {"CFBundlePrimaryIcon": {"CFBundleIconFiles": ["AppIcon60x60", "AppIcon76x76", "AppIcon83.5x83.5"]}}
