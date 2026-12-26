@@ -50,16 +50,8 @@ jobs:
 
           mc = pathlib.Path("elementold/MediaCache.swift")
           mc_txt = mc.read_text()
-          mc_txt = re.sub(
-              r'(guard\s+let\s+[^\n]+?),\s*let\s+data\s*=\s*data\s*(else\s*\{[^}]*\})',
-              r'\1 \2\n        guard let data = data \2',
-              mc_txt
-          )
-          mc_txt = re.sub(
-              r'(guard\s+let\s+[^\n]+?,\s*)\n(\s*)let\s+data\s*=\s*data\s*(else\s*\{[^}]*\})',
-              lambda m: m.group(1).rstrip().rstrip(',') + ' ' + m.group(3) + '\n' + m.group(2) + 'guard let data = data ' + m.group(3),
-              mc_txt
-          )
+          mc_txt = mc_txt.replace("if let data = data {", "if let data = (data as Data?) {")
+          mc_txt = mc_txt.replace("guard let data = data else", "guard let data = (data as Data?) else")
           mc.write_text(mc_txt)
 
           counter = 0
@@ -70,6 +62,8 @@ jobs:
               return f"{indent}let _tmp_{counter}_{var} = {var}; {kw} let {var} = _tmp_{counter}_{var}"
 
           for p in pathlib.Path("elementold").rglob("*.swift"):
+              if p.name == "MediaCache.swift":
+                  continue
               txt = p.read_text()
               txt = txt.replace('let userId = (ev["state_key"] as? String) ?? (ev["sender"] as? String)\n            guard let userId = userId else { continue }', 'guard let userId = (ev["state_key"] as? String) ?? (ev["sender"] as? String) else { continue }')
               txt = re.sub(r'([ \t]*)(if|guard)\s+let\s+(?!self\b)([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\3\b', repl, txt)
