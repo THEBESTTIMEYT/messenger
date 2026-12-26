@@ -49,10 +49,17 @@ jobs:
           import pathlib, re
 
           mc = pathlib.Path("elementold/MediaCache.swift")
-          mc_txt = mc.read_text()
-          mc_txt = mc_txt.replace("if let data = data {", "if let data = (data as Data?) {")
-          mc_txt = mc_txt.replace("guard let data = data else", "guard let data = (data as Data?) else")
-          mc.write_text(mc_txt)
+          mc_lines = mc.read_text().splitlines()
+          for i in range(210, min(235, len(mc_lines))):
+              if "guard let data =" in mc_lines[i]:
+                  mc_lines[i] = mc_lines[i].replace("guard let data =", "guard let primaryData =")
+                  for j in range(i+1, len(mc_lines)):
+                      if "if let data = data" in mc_lines[j]:
+                          mc_lines[j] = mc_lines[j].replace("if let data = data", "if let primaryData = data")
+                          break
+                      mc_lines[j] = re.sub(r'\bdata\b', 'primaryData', mc_lines[j])
+                  break
+          mc.write_text("\n".join(mc_lines) + "\n")
 
           counter = 0
           def repl(m):
