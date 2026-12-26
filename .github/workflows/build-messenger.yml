@@ -50,12 +50,13 @@ jobs:
 
           mc = pathlib.Path("elementold/MediaCache.swift")
           mc_lines = mc.read_text().splitlines()
-          if len(mc_lines) > 225 and "if let data = data" in mc_lines[221]:
-              mc_lines[221] = mc_lines[221].replace("if let data = data", "if let unwrappedData = data")
-              for j in range(222, min(232, len(mc_lines))):
-                  mc_lines[j] = re.sub(r'\bdata\b', 'unwrappedData', mc_lines[j])
-                  if "}" in mc_lines[j]:
+          if len(mc_lines) > 250:
+              for idx in range(214, 222):
+                  if "let data =" in mc_lines[idx]:
+                      mc_lines[idx] = mc_lines[idx].replace("let data =", "let fetchedData =")
                       break
+              for idx in range(228, 250):
+                  mc_lines[idx] = re.sub(r'\bdata\b', 'fetchedData', mc_lines[idx])
           mc.write_text("\n".join(mc_lines) + "\n")
 
           counter = 0
