@@ -53,7 +53,8 @@ jobs:
           if len(mc_lines) > 250:
               for idx in range(214, 222):
                   if "let data =" in mc_lines[idx]:
-                      mc_lines[idx] = mc_lines[idx].replace("let data =", "let fetchedData =")
+                      mc_lines[idx] = mc_lines[idx].replace("let data =", "let fetchedData =").replace("decode(data,", "decode(fetchedData,")
+                      mc_lines[idx+1] = mc_lines[idx+1].replace("decode(data,", "decode(fetchedData,")
                       break
               for idx in range(228, 250):
                   mc_lines[idx] = re.sub(r'\bdata\b', 'fetchedData', mc_lines[idx])
