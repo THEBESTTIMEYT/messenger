@@ -45,6 +45,22 @@ jobs:
           APP_DIR="./build/Payload/Messenger.app"
           mkdir -p "$APP_DIR/Frameworks" ./build/obj
 
+          cat <<'EOF' > ./build/obj/compat_shims.c
+          #include <stdint.h>
+          int32_t __isPlatformVersionAtLeast(uint32_t platform, uint32_t major, uint32_t minor, uint32_t subminor) {
+              if (major < 9) return 1;
+              if (major == 9 && minor <= 3) return 1;
+              return 0;
+          }
+          uint32_t __atomic_fetch_add_4(volatile void *ptr, uint32_t val, int memorder) { return __sync_fetch_and_add((volatile uint32_t *)ptr, val); }
+          uint32_t __atomic_fetch_sub_4(volatile void *ptr, uint32_t val, int memorder) { return __sync_fetch_and_sub((volatile uint32_t *)ptr, val); }
+          uint32_t __atomic_fetch_and_4(volatile void *ptr, uint32_t val, int memorder) { return __sync_fetch_and_and((volatile uint32_t *)ptr, val); }
+          uint32_t __atomic_fetch_or_4(volatile void *ptr, uint32_t val, int memorder) { return __sync_fetch_and_or((volatile uint32_t *)ptr, val); }
+          uint32_t __atomic_load_4(const volatile void *ptr, int memorder) { return *(const volatile uint32_t *)ptr; }
+          void __atomic_store_4(volatile void *ptr, uint32_t val, int memorder) { *(volatile uint32_t *)ptr = val; }
+          EOF
+          "$CLANG" -target armv7-apple-ios9.0 -isysroot "$SDK" -c ./build/obj/compat_shims.c -o ./build/obj/compat_shims.o
+
           python3 - <<'PY'
           import pathlib, re
 
@@ -85,7 +101,7 @@ jobs:
           BRIDGING_HEADER=$(find elementold -name "*Bridging-Header.h" | head -n 1)
           C_FILES=$(find elementold -name "*.c" -o -name "*.m" 2>/dev/null || true)
 
-          OBJ_LIST=""
+          OBJ_LIST="./build/obj/compat_shims.o"
           for f in $C_FILES; do
             obj="./build/obj/$(basename "$f").o"
             "$CLANG" -target armv7-apple-ios9.0 -isysroot "$SDK" $INC_FLAGS -c "$f" -o "$obj" || true
@@ -186,7 +202,7 @@ jobs:
           plutil -convert binary1 "$APP_DIR/Info.plist"
           find "$APP_DIR" -type f \( -perm +111 -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
           (cd ./build && zip -r -q Messenger-iOS935.ipa Payload)
-
+          
       - name: Upload Messenger IPA
         uses: actions/upload-artifact@v4
         with:
