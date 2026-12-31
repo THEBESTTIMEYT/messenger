@@ -68,6 +68,7 @@ jobs:
           mkdir -p "$APP_DIR/Frameworks"
           cp -f "$SWIFT515_LIB"/*.dylib "$APP_DIR/Frameworks/"
           rm -f "$APP_DIR/Frameworks/libswiftMetal.dylib"
+          find . \( -name "*.pem" -o -name "*.crt" -o -name "*.cer" \) -exec cp -f {} "$APP_DIR/" \; 2>/dev/null || true
 
           rm -f "$APP_DIR/Assets.car"
           if [ -f "../icon.png" ]; then
