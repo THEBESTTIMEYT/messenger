@@ -42,8 +42,10 @@ jobs:
           SWIFT515_LIB="$SWIFT515_RES/iphoneos"
           SDK="$HOME/sdks/Target.sdk"
 
+          mkdir -p ./build/Payload ./build/obj
+          unzip -q ../build/elementold_ios6.ipa -d ./build/orig
+          cp -R ./build/orig/Payload/elementold.app ./build/Payload/Messenger.app
           APP_DIR="./build/Payload/Messenger.app"
-          mkdir -p "$APP_DIR/Frameworks" ./build/obj
 
           printf '#include <stdint.h>\n#include <stddef.h>\nint32_t __isPlatformVersionAtLeast(uint32_t p,uint32_t mj,uint32_t mn,uint32_t sb){return(mj<9||(mj==9&&mn<=3))?1:0;}\nint my_lf(size_t s,const volatile void*p) __asm__("___atomic_is_lock_free");int my_lf(size_t s,const volatile void*p){return 1;}\nuint32_t __atomic_fetch_add_4(volatile void*p,uint32_t v,int m){return __sync_fetch_and_add((volatile uint32_t*)p,v);}\nuint32_t __atomic_fetch_sub_4(volatile void*p,uint32_t v,int m){return __sync_fetch_and_sub((volatile uint32_t*)p,v);}\nuint32_t __atomic_fetch_and_4(volatile void*p,uint32_t v,int m){return __sync_fetch_and_and((volatile uint32_t*)p,v);}\nuint32_t __atomic_fetch_or_4(volatile void*p,uint32_t v,int m){return __sync_fetch_and_or((volatile uint32_t*)p,v);}\nuint32_t __atomic_load_4(const volatile void*p,int m){return *(const volatile uint32_t*)p;}\nvoid __atomic_store_4(volatile void*p,uint32_t v,int m){*(volatile uint32_t*)p=v;}\nuint64_t __atomic_fetch_add_8(volatile void*p,uint64_t v,int m){return __sync_fetch_and_add((volatile uint64_t*)p,v);}\nuint64_t __atomic_fetch_sub_8(volatile void*p,uint64_t v,int m){return __sync_fetch_and_sub((volatile uint64_t*)p,v);}\nuint64_t __atomic_fetch_and_8(volatile void*p,uint64_t v,int m){return __sync_fetch_and_and((volatile uint64_t*)p,v);}\nuint64_t __atomic_fetch_or_8(volatile void*p,uint64_t v,int m){return __sync_fetch_and_or((volatile uint64_t*)p,v);}\nuint64_t __atomic_load_8(const volatile void*p,int m){return __sync_fetch_and_add((volatile uint64_t*)p,0);}\nvoid __atomic_store_8(volatile void*p,uint64_t v,int m){uint64_t o;do{o=*(volatile uint64_t*)p;}while(!__sync_bool_compare_and_swap((volatile uint64_t*)p,o,v));}\n' > ./build/obj/compat.c
           "$CLANG" -fno-builtin -target armv7-apple-ios9.0 -isysroot "$SDK" -c ./build/obj/compat.c -o ./build/obj/compat.o
@@ -61,20 +63,27 @@ jobs:
             [ -f "$obj" ] && OBJ_LIST="$OBJ_LIST $obj"
           done
 
-          "$SWIFTC" -swift-version 5 -resource-dir "$SWIFT515_RES" -target armv7-apple-ios9.0 -sdk "$SDK" -D IOS8_TARGET -Onone $INC_FLAGS -L"$SWIFT515_LIB" -import-objc-header "$BRIDGING_HEADER" $SWIFT_FILES $OBJ_LIST $(find . -name "*.a") -framework UIKit -framework Foundation -framework CoreGraphics -framework Security -framework SystemConfiguration -framework CFNetwork -framework AudioToolbox -framework AVFoundation -framework CoreMedia -framework ImageIO -framework MobileCoreServices -framework QuartzCore -lz -lsqlite3 -lc++ -o "$APP_DIR/Messenger"
+          "$SWIFTC" -swift-version 5 -resource-dir "$SWIFT515_RES" -target armv7-apple-ios9.0 -sdk "$SDK" -D IOS8_TARGET -Onone $INC_FLAGS -L"$SWIFT515_LIB" -Xlinker -rpath -Xlinker @executable_path/Frameworks -import-objc-header "$BRIDGING_HEADER" $SWIFT_FILES $OBJ_LIST $(find . -name "*.a") -framework UIKit -framework Foundation -framework CoreGraphics -framework Security -framework SystemConfiguration -framework CFNetwork -framework AudioToolbox -framework AVFoundation -framework CoreMedia -framework ImageIO -framework MobileCoreServices -framework QuartzCore -lz -lsqlite3 -lc++ -o "$APP_DIR/elementold"
 
+          mkdir -p "$APP_DIR/Frameworks"
           cp -f "$SWIFT515_LIB"/*.dylib "$APP_DIR/Frameworks/"
           rm -f "$APP_DIR/Frameworks/libswiftMetal.dylib"
-          unzip -p ../build/elementold_ios6.ipa "Payload/elementold.app/Info.plist" > "$APP_DIR/Info.plist"
-          find elementold \( -name "*.png" -o -name "*.storyboardc" -o -name "*.nib" \) -exec cp -R {} "$APP_DIR/" \; 2>/dev/null || true
 
-          python3 -c 'import plistlib,struct,zlib,os; make=lambda s,p:open(p,"wb").write(b"\x89PNG\r\n\x1a\n"+(lambda t,d:struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff))(b"IHDR",struct.pack(">IIBBBBB",s,s,8,2,0,0,0))+(lambda t,d:struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff))(b"IDAT",zlib.compress(b"".join(b"\x00"+b"".join((bytes((255,255,255)) if ((x-s*0.5)/(s*0.36))**2+((y-s*0.48)/(s*0.36)*1.05)**2<=1.0 else bytes((int(160*(1-y/s)*2) if 1-y/s<0.5 else int(160+95*((1-y/s-0.5)*2)),int(132-81*(1-y/s)*2) if 1-y/s<0.5 else int(51+31*((1-y/s-0.5)*2)),255 if 1-y/s<0.5 else int(255-127*((1-y/s-0.5)*2))))) for x in range(s)) for y in range(s)),9))+(lambda t,d:struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff))(b"IEND",b"")); ad="./build/Payload/Messenger.app"; [make(sz,os.path.join(ad,n)) for n,sz in [("AppIcon60x60@2x.png",120),("AppIcon60x60@3x.png",180),("AppIcon76x76@2x.png",152),("AppIcon83.5x83.5@2x.png",167)]]; pp=os.path.join(ad,"Info.plist"); pl=plistlib.load(open(pp,"rb")); pl.update({"CFBundleExecutable":"Messenger","CFBundleDisplayName":"Messenger","CFBundleName":"Messenger","CFBundleIdentifier":"com.thebesttime.messenger","MinimumOSVersion":"9.0","UIBackgroundModes":["fetch","voip"],"CFBundleIcons":{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60"]}},"CFBundleIcons~ipad":{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60","AppIcon76x76","AppIcon83.5x83.5"]}}}); plistlib.dump(pl,open(pp,"wb"))'
+          if [ -f "../icon.png" ]; then
+            for sz_name in "120:AppIcon60x60@2x.png" "180:AppIcon60x60@3x.png" "152:AppIcon76x76@2x.png" "167:AppIcon83.5x83.5@2x.png"; do
+              sz="${sz_name%%:*}"
+              nm="${sz_name##*:}"
+              sips -s format png -z "$sz" "$sz" "../icon.png" --out "$APP_DIR/$nm"
+            done
+          fi
+
+          python3 -c 'import plistlib,os; pp="./build/Payload/Messenger.app/Info.plist"; pl=plistlib.load(open(pp,"rb")); pl.update({"CFBundleDisplayName":"Messenger","CFBundleName":"Messenger","CFBundleIdentifier":"com.thebesttime.messenger","MinimumOSVersion":"9.0","CFBundleIcons":{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60"]}},"CFBundleIcons~ipad":{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60","AppIcon76x76","AppIcon83.5x83.5"]}}}); plistlib.dump(pl,open(pp,"wb"))'
 
           plutil -convert binary1 "$APP_DIR/Info.plist"
-          codesign --remove-signature "$APP_DIR/Messenger" || true
+          codesign --remove-signature "$APP_DIR/elementold" || true
           find "$APP_DIR/Frameworks" -name "*.dylib" -exec codesign --remove-signature {} \; || true
           LDID_BIN=$(which ldid || echo "/usr/local/bin/ldid")
-          "$LDID_BIN" -S "$APP_DIR/Messenger"
+          "$LDID_BIN" -S "$APP_DIR/elementold"
           find "$APP_DIR/Frameworks" -name "*.dylib" -exec "$LDID_BIN" -S {} \;
           (cd ./build && zip -r -q Messenger-iOS935.ipa Payload)
 
