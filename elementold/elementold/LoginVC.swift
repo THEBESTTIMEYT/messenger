@@ -1,346 +1,218 @@
 import UIKit
 
-class LoginVC: UIViewController {
+class LoginVC: UIViewController, UITextFieldDelegate {
 
-    private let softLogoutUserId: String?
-    private var isSoftLogout: Bool { softLogoutUserId != nil }
-
-    private var scrollView: UIScrollView!
-    private var headlineLabel: UILabel!
-    private var logoView: UIView!
-    private var titleLabel: UILabel!
-    private var serverField: UITextField!
-    private var usernameField: UITextField!
-    private var passwordField: UITextField!
-    private var connectButton: UIButton!
-    private var spinner: UIActivityIndicatorView!
-
-    private var keyboardOverlap: CGFloat = 0
-    private weak var activeField: UITextField?
-
-    private let controlHeight: CGFloat = 46
-    private let logoSize: CGFloat = 88
-    private let logoGap: CGFloat = 14
-    private let fieldGap: CGFloat = 12
-    private let buttonGap: CGFloat = 20
-    private let edgePadding: CGFloat = 24
-    private let maxContentWidth: CGFloat = 400
-
-    private let headlineHeight: CGFloat = 44
-    private let headlineGap: CGFloat = 12
-
-    init(softLogoutUserId: String? = nil) {
-        self.softLogoutUserId = softLogoutUserId
-        super.init(nibName: nil, bundle: nil)
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    private let scrollView = UIScrollView()
+    private let logoView = UIView()
+    private let titleLabel = UILabel()
+    private let subtitleLabel = UILabel()
+    private let serverField = UITextField()
+    private let userField = UITextField()
+    private let passField = UITextField()
+    private let loginButton = UIButton(type: .system)
+    private let spinner = UIActivityIndicatorView(style: .white)
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "Messenger"
         view.backgroundColor = .white
-        registerKeyboardObservers()
-        buildUI()
+        setupUI()
+        let tap = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
+        tap.cancelsTouchesInView = false
+        view.addGestureRecognizer(tap)
     }
 
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        layoutContent()
-    }
-
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        navigationController?.setNavigationBarHidden(true, animated: animated)
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        layoutContent()
-        if isSoftLogout && passwordField.text?.isEmpty != false {
-            passwordField.becomeFirstResponder()
-        }
-    }
-
-    deinit { NotificationCenter.default.removeObserver(self) }
-
-    private func buildUI() {
-        scrollView = UIScrollView(frame: view.bounds)
-        scrollView.backgroundColor = .clear
-        scrollView.showsHorizontalScrollIndicator = false
+    private func setupUI() {
+        scrollView.frame = view.bounds
+        scrollView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(scrollView)
 
-        let messengerBlue = UIColor(red: 0.0, green: 132.0/255.0, blue: 1.0, alpha: 1.0)
+        let w = min(view.bounds.width - 48, 360)
+        let x = (view.bounds.width - w) / 2
+        var y: CGFloat = 64
 
-        // شعار ماسنجر الدائري الأزرق
-        logoView = UIView(frame: CGRect(x: 0, y: 0, width: logoSize, height: logoSize))
-        logoView.backgroundColor = messengerBlue
-        logoView.layer.cornerRadius = logoSize / 2.0
-
-        let boltLayer = CAShapeLayer()
-        let bolt = UIBezierPath()
-        bolt.move(to: CGPoint(x: 47, y: 22))
-        bolt.addLine(to: CGPoint(x: 24, y: 49))
-        bolt.addLine(to: CGPoint(x: 42, y: 49))
-        bolt.addLine(to: CGPoint(x: 38, y: 67))
-        bolt.addLine(to: CGPoint(x: 64, y: 39))
-        bolt.addLine(to: CGPoint(x: 46, y: 39))
-        bolt.close()
-        boltLayer.path = bolt.cgPath
-        boltLayer.fillColor = UIColor.white.cgColor
-        logoView.layer.addSublayer(boltLayer)
+        logoView.frame = CGRect(x: (view.bounds.width - 76) / 2, y: y, width: 76, height: 76)
+        logoView.backgroundColor = UIColor(red: 0.0, green: 0.52, blue: 1.0, alpha: 1.0)
+        logoView.layer.cornerRadius = 38
+        let bolt = UILabel(frame: logoView.bounds)
+        bolt.text = "⚡"
+        bolt.textAlignment = .center
+        bolt.font = UIFont.systemFont(ofSize: 36)
+        logoView.addSubview(bolt)
         scrollView.addSubview(logoView)
+        y += 92
 
-        titleLabel = UILabel(frame: .zero)
-        titleLabel.backgroundColor = .clear
+        titleLabel.frame = CGRect(x: x, y: y, width: w, height: 34)
         titleLabel.text = "Messenger"
-        titleLabel.font = UIFont.boldSystemFont(ofSize: 26)
-        titleLabel.textColor = UIColor(red: 0.11, green: 0.12, blue: 0.13, alpha: 1.0)
+        titleLabel.font = UIFont.boldSystemFont(ofSize: 28)
         titleLabel.textAlignment = .center
+        titleLabel.textColor = .black
         scrollView.addSubview(titleLabel)
+        y += 40
 
-        headlineLabel = UILabel(frame: .zero)
-        headlineLabel.backgroundColor = .clear
-        headlineLabel.numberOfLines = 0
-        headlineLabel.textAlignment = .center
-        headlineLabel.font = UIFont.systemFont(ofSize: 13.5)
-        headlineLabel.textColor = Palette.secondaryText
-        headlineLabel.text = isSoftLogout
-            ? "انتهت الجلسة، أعد إدخال رمز الدخول أو كلمة المرور"
-            : "أدخل رابط الخادم ورمز Beeper (syt_...) للمتابعة"
-        scrollView.addSubview(headlineLabel)
+        subtitleLabel.frame = CGRect(x: x, y: y, width: w, height: 22)
+        subtitleLabel.text = "أدخل رابط الخادم ورمز Beeper (syt_...) للمتابعة"
+        subtitleLabel.font = UIFont.systemFont(ofSize: 13)
+        subtitleLabel.textAlignment = .center
+        subtitleLabel.textColor = .gray
+        scrollView.addSubview(subtitleLabel)
+        y += 36
 
-        let defaultServer = "https://matrix." + "beeper.com"
-        serverField = makeField("رابط الخادم (Homeserver URL)", secure: false)
+        let defaultServer = "https://matrix.beeper.com"
+        let saved = MatrixSession.homeserverURL ?? ""
+        serverField.text = saved.isEmpty ? defaultServer : saved
+        styleField(serverField, placeholder: "https://matrix.beeper.com", frame: CGRect(x: x, y: y, width: w, height: 46))
         serverField.keyboardType = .URL
-        serverField.text = (MatrixSession.homeserverURL ?? "").isEmpty ? defaultServer : MatrixSession.homeserverURL
         scrollView.addSubview(serverField)
+        y += 58
 
-        usernameField = makeField("اسم المستخدم (اتركه فارغاً مع رمز syt_)", secure: false)
-        scrollView.addSubview(usernameField)
+        styleField(userField, placeholder: "اسم المستخدم (اتركه فارغاً مع رمز syt_)", frame: CGRect(x: x, y: y, width: w, height: 46))
+        scrollView.addSubview(userField)
+        y += 58
 
-        passwordField = makeField("رمز الدخول السري (syt_...) أو كلمة المرور", secure: false)
-        scrollView.addSubview(passwordField)
+        styleField(passField, placeholder: "رمز الدخول السري (syt_...) أو كلمة المرور", frame: CGRect(x: x, y: y, width: w, height: 46))
+        passField.isSecureTextEntry = false
+        scrollView.addSubview(passField)
+        y += 66
 
-        if let userId = softLogoutUserId {
-            usernameField.text = userId
-            for field in [serverField, usernameField] {
-                field?.isUserInteractionEnabled = false
-                field?.textColor = Palette.secondaryText
+        loginButton.frame = CGRect(x: x, y: y, width: w, height: 48)
+        loginButton.backgroundColor = UIColor(red: 0.0, green: 0.52, blue: 1.0, alpha: 1.0)
+        loginButton.setTitle("متابعة", for: .normal)
+        loginButton.setTitleColor(.white, for: .normal)
+        loginButton.titleLabel?.font = UIFont.boldSystemFont(ofSize: 17)
+        loginButton.layer.cornerRadius = 24
+        loginButton.addTarget(self, action: #selector(handleLogin), for: .touchUpInside)
+        scrollView.addSubview(loginButton)
+
+        spinner.center = CGPoint(x: loginButton.bounds.width - 28, y: loginButton.bounds.height / 2)
+        spinner.hidesWhenStopped = true
+        loginButton.addSubview(spinner)
+
+        scrollView.contentSize = CGSize(width: view.bounds.width, height: y + 100)
+    }
+
+    private func styleField(_ tf: UITextField, placeholder: String, frame: CGRect) {
+        tf.frame = frame
+        tf.placeholder = placeholder
+        tf.backgroundColor = UIColor(white: 0.95, alpha: 1.0)
+        tf.layer.cornerRadius = 12
+        tf.font = UIFont.systemFont(ofSize: 15)
+        tf.autocapitalizationType = .none
+        tf.autocorrectionType = .no
+        tf.delegate = self
+        let pad = UIView(frame: CGRect(x: 0, y: 0, width: 14, height: 46))
+        tf.leftView = pad
+        tf.leftViewMode = .always
+    }
+
+    @objc private func dismissKeyboard() {
+        view.endEditing(true)
+    }
+
+    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        textField.resignFirstResponder()
+        return true
+    }
+
+    @objc private func handleLogin() {
+        dismissKeyboard()
+        var hs = (serverField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if hs.isEmpty { hs = "https://matrix.beeper.com" }
+        if !hs.hasPrefix("http") { hs = "https://" + hs }
+        while hs.hasSuffix("/") { hs.removeLast() }
+
+        let user = (userField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let secret = (passField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard !secret.isEmpty else {
+            showAlert("الرجاء لصق رمز الدخول (syt_...) أو كلمة المرور.")
+            return
+        }
+
+        setLoading(true)
+
+        if secret.hasPrefix("syt_") || user.isEmpty {
+            loginWithTokenViaCurl(homeserver: hs, token: secret)
+        } else {
+            loginWithPasswordViaCurl(homeserver: hs, user: user, password: secret)
+        }
+    }
+
+    private func loginWithTokenViaCurl(homeserver: String, token: String) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let cleanHS = homeserver.contains("://beeper.com") ? "https://matrix.beeper.com" : homeserver
+            let urlStr = "\(cleanHS)/_matrix/client/v3/account/whoami"
+            let res = CurlHTTP.request(method: "GET", url: urlStr, headers: ["Authorization": "Bearer \(token)", "Accept": "application/json"], body: nil)
+            DispatchQueue.main.async {
+                self.setLoading(false)
+                if res.statusCode == 200,
+                   let data = res.body,
+                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let userId = json["user_id"] as? String {
+                    let devId = (json["device_id"] as? String) ?? "IOS9_MESSENGER"
+                    self.finishLogin(homeserver: cleanHS, userId: userId, accessToken: token, deviceId: devId)
+                } else {
+                    let errTxt = res.error ?? "HTTP \(res.statusCode)"
+                    self.showAlert("فشل التحقق عبر Curl (\(errTxt))\nتأكد من نسخ الرمز syt_ كاملاً.")
+                }
             }
         }
-
-        connectButton = UIButton(type: .custom)
-        connectButton.setTitle("متابعة", for: .normal)
-        connectButton.setTitleColor(.white, for: .normal)
-        connectButton.setTitleColor(UIColor(white: 1.0, alpha: 0.5), for: .disabled)
-        connectButton.titleLabel?.font = UIFont.boldSystemFont(ofSize: 17)
-        connectButton.backgroundColor = messengerBlue
-        connectButton.layer.cornerRadius = 23
-        connectButton.addTarget(self, action: #selector(connectTapped), for: .touchUpInside)
-        scrollView.addSubview(connectButton)
-
-        spinner = UIActivityIndicatorView(style: .whiteLarge)
-        spinner.color = messengerBlue
-        spinner.hidesWhenStopped = true
-        view.addSubview(spinner)
     }
 
-    private func layoutContent() {
-        guard scrollView != nil else { return }
-        let bounds = view.bounds
-        scrollView.frame = CGRect(x: 0, y: 0, width: bounds.width,
-                                  height: max(0, bounds.height - keyboardOverlap))
-
-        let inset = scrollView.contentInset
-        let visibleHeight = scrollView.bounds.height - inset.top - inset.bottom
-
-        let contentWidth = min(bounds.width - edgePadding * 2, maxContentWidth)
-        let left = (bounds.width - contentWidth) / 2
-
-        let formHeight = logoSize + logoGap + 32 + 8 + headlineHeight + headlineGap
-            + controlHeight * 3 + fieldGap * 2 + buttonGap + controlHeight
-
-        var y = max(edgePadding, (visibleHeight - formHeight) / 2)
-
-        logoView.frame = CGRect(x: (bounds.width - logoSize) / 2, y: y,
-                                width: logoSize, height: logoSize)
-        y += logoSize + logoGap
-
-        titleLabel.frame = CGRect(x: left, y: y, width: contentWidth, height: 32)
-        y += 38
-
-        headlineLabel.frame = CGRect(x: left, y: y, width: contentWidth, height: headlineHeight)
-        y += headlineHeight + headlineGap
-
-        for field in [serverField, usernameField, passwordField] {
-            field?.frame = CGRect(x: left, y: y, width: contentWidth, height: controlHeight)
-            y += controlHeight + fieldGap
-        }
-        y += buttonGap - fieldGap
-
-        connectButton.frame = CGRect(x: left, y: y, width: contentWidth, height: controlHeight)
-        y += controlHeight + edgePadding
-
-        scrollView.contentSize = CGSize(width: bounds.width, height: y)
-        spinner.center = CGPoint(x: bounds.width / 2, y: inset.top + visibleHeight / 2)
-    }
-
-    private func makeField(_ placeholder: String, secure: Bool) -> UITextField {
-        let f = UITextField(frame: .zero)
-        f.backgroundColor = Palette.groupedBackground
-        f.textColor = .black
-        f.contentVerticalAlignment = .center
-        f.layer.cornerRadius = 10
-        f.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 14, height: 46))
-        f.leftViewMode = .always
-        f.clearButtonMode = .whileEditing
-        f.isSecureTextEntry = secure
-        f.autocapitalizationType = .none
-        f.autocorrectionType = .no
-        f.returnKeyType = .done
-        f.delegate = self
-        f.attributedPlaceholder = NSAttributedString(
-            string: placeholder,
-            attributes: [NSAttributedString.Key.foregroundColor: Palette.secondaryText]
-        )
-        return f
-    }
-
-    // MARK: - Keyboard avoidance
-
-    private func registerKeyboardObservers() {
-        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillShow(_:)),
-            name: UIResponder.keyboardWillShowNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillHide(_:)),
-            name: UIResponder.keyboardWillHideNotification, object: nil)
-    }
-
-    @objc private func keyboardWillShow(_ notification: Notification) {
-        guard let keyboardFrame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-        let duration = notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
-        keyboardOverlap = overlap(with: keyboardFrame)
-        UIView.animate(withDuration: duration) {
-            self.layoutContent()
-            self.scrollActiveFieldIntoView()
+    private func loginWithPasswordViaCurl(homeserver: String, user: String, password: String) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let cleanHS = homeserver.contains("://beeper.com") ? "https://matrix.beeper.com" : homeserver
+            let urlStr = "\(cleanHS)/_matrix/client/r0/login"
+            let payload: [String: Any] = [
+                "type": "m.login.password",
+                "identifier": ["type": "m.id.user", "user": user],
+                "password": password,
+                "initial_device_display_name": "Messenger iPad"
+            ]
+            let bodyData = try? JSONSerialization.data(withJSONObject: payload)
+            let res = CurlHTTP.request(method: "POST", url: urlStr, headers: ["Content-Type": "application/json"], body: bodyData)
+            DispatchQueue.main.async {
+                self.setLoading(false)
+                if res.statusCode == 200,
+                   let data = res.body,
+                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let token = json["access_token"] as? String,
+                   let userId = json["user_id"] as? String {
+                    let devId = (json["device_id"] as? String) ?? "IOS9_MESSENGER"
+                    self.finishLogin(homeserver: cleanHS, userId: userId, accessToken: token, deviceId: devId)
+                } else {
+                    let errTxt = res.error ?? "HTTP \(res.statusCode)"
+                    self.showAlert("فشل الدخول (\(errTxt))")
+                }
+            }
         }
     }
 
-    @objc private func keyboardWillHide(_ notification: Notification) {
-        let duration = notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
-        keyboardOverlap = 0
-        UIView.animate(withDuration: duration) { self.layoutContent() }
+    private func finishLogin(homeserver: String, userId: String, accessToken: String, deviceId: String) {
+        MatrixSession.homeserverURL = homeserver
+        MatrixSession.userId = userId
+        MatrixSession.accessToken = accessToken
+        MatrixSession.deviceId = deviceId
+        MatrixSession.save()
+
+        let roomsVC = RoomsListVC()
+        let nav = UINavigationController(rootViewController: roomsVC)
+        if let win = UIApplication.shared.keyWindow {
+            win.rootViewController = nav
+            win.makeKeyAndVisible()
+        } else {
+            present(nav, animated: true, completion: nil)
+        }
     }
 
-    private func overlap(with keyboardFrame: CGRect) -> CGFloat {
-        guard let window = view.window else { return keyboardFrame.height }
-        let inWindow = window.convert(keyboardFrame, from: nil)
-        let inView = view.convert(inWindow, from: window)
-        return max(0, view.bounds.maxY - inView.minY)
+    private func setLoading(_ loading: Bool) {
+        loginButton.isEnabled = !loading
+        loginButton.alpha = loading ? 0.7 : 1.0
+        if loading { spinner.startAnimating() } else { spinner.stopAnimating() }
     }
 
-    private func scrollActiveFieldIntoView() {
-        guard let field = activeField else { return }
-        scrollView.scrollRectToVisible(field.frame.insetBy(dx: 0, dy: -edgePadding),
-                                       animated: false)
+    private func showAlert(_ msg: String) {
+        let alert = UIAlertController(title: "Messenger", message: msg, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "موافق", style: .default, handler: nil))
+        present(alert, animated: true, completion: nil)
     }
-
-    // MARK: - Actions
-
-@objc private func connectTapped() {
-view.endEditing(true)
-guard let raw = serverField.text, !raw.trimmingCharacters(in: .whitespaces).isEmpty else {
-showAlert("الرجاء إدخال رابط الخادم."); return
-}
-let user = (usernameField.text ?? "").trimmingCharacters(in: .whitespaces)
-let secret = (passwordField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-guard !secret.isEmpty else {
-showAlert("الرجاء إدخال رمز الدخول (syt_...) أو كلمة المرور."); return
-}
-var homeserverURL = raw.trimmingCharacters(in: .whitespaces)
-while homeserverURL.hasSuffix("/") { homeserverURL = String(homeserverURL.dropLast()) }
-guard homeserverURL.hasPrefix("http://") || homeserverURL.hasPrefix("https://") else {
-showAlert("يجب أن يبدأ رابط الخادم بـ https://")
-return
-}
-setLoading(true)
-// الدخول المباشر عبر رمز Beeper / Matrix Access Token (syt_...)
-if secret.hasPrefix("syt_") || user.isEmpty {
-let client = MatrixAPIClient(homeserverBaseURL: homeserverURL, accessToken: secret)
-client.get("/_matrix/client/v3/account/whoami") { json, error in
-self.setLoading(false)
-if let error = error {
-self.showAlert("فشل الاتصال: (error)")
-return
-}
-guard let json = json,
-let userId = json["user_id"] as? String, !userId.isEmpty else {
-self.showAlert("رمز الدخول غير صالح أو منتهي الصلاحية.")
-return
-}
-MatrixSession.homeserverURL = homeserverURL
-MatrixSession.accessToken = secret
-MatrixSession.deviceId = json["device_id"] as? String
-MatrixSession.userId = userId
-self.navigationController?.setViewControllers([RoomListVC()], animated: true)
-}
-return
-}
-// الدخول التقليدي باسم المستخدم وكلمة المرور
-let client = MatrixAPIClient(homeserverBaseURL: homeserverURL)
-let body: [String: Any] = [
-"type": "m.login.password",
-"identifier": ["type": "m.id.user", "user": user],
-"password": secret,
-"initial_device_display_name": "Messenger"
-]
-client.post("/_matrix/client/v3/login", body: body) { json, error in
-self.setLoading(false)
-if let error = error {
-self.showAlert("(error)")
-return
-}
-guard let json = json,
-let accessToken = json["access_token"] as? String, !accessToken.isEmpty,
-let userId = json["user_id"] as? String, !userId.isEmpty else {
-self.showAlert("Unexpected response from server.")
-return
-}
-MatrixSession.homeserverURL = homeserverURL
-MatrixSession.accessToken = accessToken
-MatrixSession.deviceId = json["device_id"] as? String
-MatrixSession.userId = userId
-self.navigationController?.setViewControllers([RoomListVC()], animated: true)
-}
-}
-private func setLoading(_ loading: Bool) {
-connectButton.isEnabled = !loading
-connectButton.alpha = loading ? 0.5 : 1.0
-loading ? spinner.startAnimating() : spinner.stopAnimating()
-}
-private func showAlert(_ message: String) {
-#if IOS6_TARGET
-let alert = UIAlertView()
-alert.title = "Messenger"
-alert.message = message
-alert.addButton(withTitle: "موافق")
-alert.show()
-#else
-let alert = UIAlertController(title: "Messenger", message: message, preferredStyle: .alert)
-alert.addAction(UIAlertAction(title: "موافق", style: .default))
-present(alert, animated: true)
-#endif
-}
-}
-extension LoginVC: UITextFieldDelegate {
-func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-textField.resignFirstResponder()
-return true
-}
-func textFieldDidBeginEditing(_ textField: UITextField) {
-activeField = textField
-}
-func textFieldDidEndEditing(_ textField: UITextField) {
-if activeField === textField { activeField = nil }
-}
 }
