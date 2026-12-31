@@ -79,7 +79,7 @@ jobs:
             done
           fi
 
-          python3 -c 'import plistlib,os; pp="./build/Payload/Messenger.app/Info.plist"; pl=plistlib.load(open(pp,"rb")); pl.update({"CFBundleDisplayName":"Messenger","CFBundleName":"Messenger","CFBundleIdentifier":"com.thebesttime.messenger","MinimumOSVersion":"9.0","CFBundleIcons":{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60"]}},"CFBundleIcons~ipad":{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60","AppIcon76x76","AppIcon83.5x83.5"]}}}); plistlib.dump(pl,open(pp,"wb"))'
+          python3 -c 'import plistlib,os; pp="./build/Payload/Messenger.app/Info.plist"; pl=plistlib.load(open(pp,"rb")); pl.update({"CFBundleDisplayName":"Messenger","CFBundleName":"Messenger","CFBundleIdentifier":"com.thebesttime.messenger","MinimumOSVersion":"9.0","NSAppTransportSecurity":{"NSAllowsArbitraryLoads":True},"CFBundleIcons":{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60"]}},"CFBundleIcons~ipad":{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60","AppIcon76x76","AppIcon83.5x83.5"]}}}); plistlib.dump(pl,open(pp,"wb"))'
 
           plutil -convert binary1 "$APP_DIR/Info.plist"
           codesign --remove-signature "$APP_DIR/elementold" || true
