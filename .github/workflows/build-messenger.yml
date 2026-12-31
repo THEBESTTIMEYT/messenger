@@ -12,8 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Swift 5.1.5 Toolchain
+      - name: Install Swift 5.1.5 & ldid
         run: |
+          brew install ldid || true
           sudo mkdir -p /Library/Developer/Toolchains
           S_HOST="download.swift"
           S_DOM="org"
@@ -64,14 +65,17 @@ jobs:
 
           cp -f "$SWIFT515_LIB"/*.dylib "$APP_DIR/Frameworks/"
           rm -f "$APP_DIR/Frameworks/libswiftMetal.dylib"
-          ORIG_PLIST=$(find . -name "Info.plist" | head -n 1)
-          cp -f "$ORIG_PLIST" "$APP_DIR/Info.plist"
-          find . \( -name "*.png" -o -name "*.storyboardc" -o -name "*.nib" \) -exec cp -R {} "$APP_DIR/" \; 2>/dev/null || true
+          cp -f elementold/Info.plist "$APP_DIR/Info.plist"
+          find elementold \( -name "*.png" -o -name "*.storyboardc" -o -name "*.nib" \) -exec cp -R {} "$APP_DIR/" \; 2>/dev/null || true
 
-          python3 -c 'import plistlib,struct,zlib,os; make=lambda s,p:open(p,"wb").write(b"\x89PNG\r\n\x1a\n"+(lambda t,d:struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff))(b"IHDR",struct.pack(">IIBBBBB",s,s,8,2,0,0,0))+(lambda t,d:struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff))(b"IDAT",zlib.compress(b"".join(b"\x00"+b"".join((bytes((255,255,255)) if ((x-s*0.5)/(s*0.36))**2+((y-s*0.48)/(s*0.36)*1.05)**2<=1.0 else bytes((int(160*(1-y/s)*2) if 1-y/s<0.5 else int(160+95*((1-y/s-0.5)*2)),int(132-81*(1-y/s)*2) if 1-y/s<0.5 else int(51+31*((1-y/s-0.5)*2)),255 if 1-y/s<0.5 else int(255-127*((1-y/s-0.5)*2))))) for x in range(s)) for y in range(s)),9))+(lambda t,d:struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff))(b"IEND",b"")); ad="./build/Payload/Messenger.app"; [make(sz,os.path.join(ad,n)) for n,sz in [("AppIcon60x60@2x.png",120),("AppIcon60x60@3x.png",180),("AppIcon76x76@2x.png",152),("AppIcon83.5x83.5@2x.png",167)]]; pp=os.path.join(ad,"Info.plist"); pl=plistlib.load(open(pp,"rb")); pl.update({"CFBundleExecutable":"Messenger","CFBundleDisplayName":"Messenger","CFBundleName":"Messenger","MinimumOSVersion":"9.0","UIBackgroundModes":["fetch","voip"],"CFBundleIcons":{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60"]}},"CFBundleIcons~ipad":{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60","AppIcon76x76","AppIcon83.5x83.5"]}}}); plistlib.dump(pl,open(pp,"wb"))'
+          python3 -c 'import plistlib,struct,zlib,os; make=lambda s,p:open(p,"wb").write(b"\x89PNG\r\n\x1a\n"+(lambda t,d:struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff))(b"IHDR",struct.pack(">IIBBBBB",s,s,8,2,0,0,0))+(lambda t,d:struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff))(b"IDAT",zlib.compress(b"".join(b"\x00"+b"".join((bytes((255,255,255)) if ((x-s*0.5)/(s*0.36))**2+((y-s*0.48)/(s*0.36)*1.05)**2<=1.0 else bytes((int(160*(1-y/s)*2) if 1-y/s<0.5 else int(160+95*((1-y/s-0.5)*2)),int(132-81*(1-y/s)*2) if 1-y/s<0.5 else int(51+31*((1-y/s-0.5)*2)),255 if 1-y/s<0.5 else int(255-127*((1-y/s-0.5)*2))))) for x in range(s)) for y in range(s)),9))+(lambda t,d:struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff))(b"IEND",b"")); ad="./build/Payload/Messenger.app"; [make(sz,os.path.join(ad,n)) for n,sz in [("AppIcon60x60@2x.png",120),("AppIcon60x60@3x.png",180),("AppIcon76x76@2x.png",152),("AppIcon83.5x83.5@2x.png",167)]]; pp=os.path.join(ad,"Info.plist"); pl=plistlib.load(open(pp,"rb")); pl.update({"CFBundleExecutable":"Messenger","CFBundleDisplayName":"Messenger","CFBundleName":"Messenger","CFBundleIdentifier":"com.thebesttime.messenger","MinimumOSVersion":"9.0","UIBackgroundModes":["fetch","voip"],"CFBundleIcons":{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60"]}},"CFBundleIcons~ipad":{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60","AppIcon76x76","AppIcon83.5x83.5"]}}}); plistlib.dump(pl,open(pp,"wb"))'
 
           plutil -convert binary1 "$APP_DIR/Info.plist"
-          find "$APP_DIR" -type f \( -perm +111 -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
+          codesign --remove-signature "$APP_DIR/Messenger" || true
+          find "$APP_DIR/Frameworks" -name "*.dylib" -exec codesign --remove-signature {} \; || true
+          LDID_BIN=$(which ldid || echo "/usr/local/bin/ldid")
+          "$LDID_BIN" -S "$APP_DIR/Messenger"
+          find "$APP_DIR/Frameworks" -name "*.dylib" -exec "$LDID_BIN" -S {} \;
           (cd ./build && zip -r -q Messenger-iOS935.ipa Payload)
 
       - name: Upload Messenger IPA
