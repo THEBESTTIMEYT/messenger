@@ -12,6 +12,11 @@ class LoginVC: UIViewController, UITextFieldDelegate {
     private let loginButton = UIButton(type: .system)
     private let spinner = UIActivityIndicatorView(style: .white)
 
+    convenience init(softLogoutUserId: String? = nil) {
+        self.init(nibName: nil, bundle: nil)
+        if let u = softLogoutUserId { self.userField.text = u }
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .white
@@ -57,10 +62,10 @@ class LoginVC: UIViewController, UITextFieldDelegate {
         scrollView.addSubview(subtitleLabel)
         y += 36
 
-        let defaultServer = "https://matrix.beeper.com"
+        let defaultServer = "https://beeper.com"
         let saved = MatrixSession.homeserverURL ?? ""
         serverField.text = saved.isEmpty ? defaultServer : saved
-        styleField(serverField, placeholder: "https://matrix.beeper.com", frame: CGRect(x: x, y: y, width: w, height: 46))
+        styleField(serverField, placeholder: "https://beeper.com", frame: CGRect(x: x, y: y, width: w, height: 46))
         serverField.keyboardType = .URL
         scrollView.addSubview(serverField)
         y += 58
@@ -116,7 +121,7 @@ class LoginVC: UIViewController, UITextFieldDelegate {
     @objc private func handleLogin() {
         dismissKeyboard()
         var hs = (serverField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if hs.isEmpty { hs = "https://matrix.beeper.com" }
+        if hs.isEmpty { hs = "https://beeper.com" }
         if !hs.hasPrefix("http") { hs = "https://" + hs }
         while hs.hasSuffix("/") { hs.removeLast() }
 
@@ -139,7 +144,7 @@ class LoginVC: UIViewController, UITextFieldDelegate {
 
     private func loginWithTokenViaCurl(homeserver: String, token: String) {
         DispatchQueue.global(qos: .userInitiated).async {
-            let cleanHS = homeserver.contains("://beeper.com") ? "https://matrix.beeper.com" : homeserver
+            let cleanHS = homeserver.contains("://beeper.com") ? "https://beeper.com" : homeserver
             let urlStr = "\(cleanHS)/_matrix/client/v3/account/whoami"
             let res = CurlHTTP.request(method: "GET", url: urlStr, headers: ["Authorization": "Bearer \(token)", "Accept": "application/json"], body: nil)
             DispatchQueue.main.async {
@@ -160,7 +165,7 @@ class LoginVC: UIViewController, UITextFieldDelegate {
 
     private func loginWithPasswordViaCurl(homeserver: String, user: String, password: String) {
         DispatchQueue.global(qos: .userInitiated).async {
-            let cleanHS = homeserver.contains("://beeper.com") ? "https://matrix.beeper.com" : homeserver
+            let cleanHS = homeserver.contains("://beeper.com") ? "https://beeper.com" : homeserver
             let urlStr = "\(cleanHS)/_matrix/client/r0/login"
             let payload: [String: Any] = [
                 "type": "m.login.password",
