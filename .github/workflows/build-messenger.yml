@@ -69,6 +69,7 @@ jobs:
           cp -f "$SWIFT515_LIB"/*.dylib "$APP_DIR/Frameworks/"
           rm -f "$APP_DIR/Frameworks/libswiftMetal.dylib"
 
+          rm -f "$APP_DIR/Assets.car"
           if [ -f "../icon.png" ]; then
             for sz_name in "120:AppIcon60x60@2x.png" "180:AppIcon60x60@3x.png" "152:AppIcon76x76@2x.png" "167:AppIcon83.5x83.5@2x.png"; do
               sz="${sz_name%%:*}"
