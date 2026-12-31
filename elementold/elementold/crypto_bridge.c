@@ -33,7 +33,6 @@ int crypto_hmac_sha256(const uint8_t *key, size_t key_len,
                        uint8_t *out32) {
     if (!out32 || !key || (data_len > 0 && !data)) return -1;
     unsigned int outLen = 0;
-    /* HMAC() with an explicit NULL context allocates and frees internally. */
     if (!HMAC(EVP_sha256(), key, (int)key_len, data, data_len, out32, &outLen)) return -2;
     return outLen == 32 ? 0 : -3;
 }
@@ -47,18 +46,17 @@ int crypto_hkdf_sha256(const uint8_t *ikm, size_t ikm_len,
     if (!ctx) return -2;
     int rc = -3;
     if (EVP_PKEY_derive_init(ctx) == 1 &&
-        EVP_PKEY_CTX_set_hkdf_md(ctx, EVP_sha256()) == 1 &&
-        EVP_PKEY_CTX_set1_hkdf_key(ctx, ikm, (int)ikm_len) == 1) {
+        EVP_PKEY_CTX_set_hkdf_md(ctx, EVP_sha256()) == 1) {
         rc = 0;
-        /* A zero-length salt is legal HKDF (it means "all zeroes"), but the
-           OpenSSL setter rejects it, so skip the call rather than fail. */
-        if (rc == 0 && salt && salt_len > 0 &&
+        if (salt && salt_len > 0 &&
             EVP_PKEY_CTX_set1_hkdf_salt(ctx, salt, (int)salt_len) != 1) rc = -4;
+        if (rc == 0 &&
+            EVP_PKEY_CTX_set1_hkdf_key(ctx, ikm, (int)ikm_len) != 1) rc = -5;
         if (rc == 0 && info && info_len > 0 &&
-            EVP_PKEY_CTX_add1_hkdf_info(ctx, info, (int)info_len) != 1) rc = -5;
+            EVP_PKEY_CTX_add1_hkdf_info(ctx, info, (int)info_len) != 1) rc = -6;
         if (rc == 0) {
             size_t len = out_len;
-            if (EVP_PKEY_derive(ctx, out, &len) != 1 || len != out_len) rc = -6;
+            if (EVP_PKEY_derive(ctx, out, &len) != 1 || len != out_len) rc = -7;
         }
     }
     EVP_PKEY_CTX_free(ctx);
@@ -162,7 +160,6 @@ int crypto_ed25519_verify(const uint8_t *public32,
     EVP_MD_CTX *ctx = EVP_MD_CTX_new();
     int rc = -3;
     if (ctx) {
-        /* Ed25519 is a one-shot algorithm: EVP_DigestVerify, never Update. */
         if (EVP_DigestVerifyInit(ctx, NULL, NULL, NULL, pub) == 1 &&
             EVP_DigestVerify(ctx, sig64, 64, msg, msg_len) == 1) {
             rc = 0;
@@ -185,7 +182,6 @@ int crypto_ed25519_sign(const uint8_t *private32,
     int rc = -3;
     if (ctx) {
         size_t len = 64;
-        /* One-shot, same as verify: EVP_DigestSign, never Update. */
         if (EVP_DigestSignInit(ctx, NULL, NULL, NULL, priv) == 1 &&
             EVP_DigestSign(ctx, out_sig64, &len, msg, msg_len) == 1 &&
             len == 64) {
