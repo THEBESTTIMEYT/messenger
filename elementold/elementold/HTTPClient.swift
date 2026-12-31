@@ -40,10 +40,10 @@ class HTTPClient {
         }
         let task = session.dataTask(with: req) { data, _, error in
             DispatchQueue.main.async {
-                if let error = error {
-                    completion(nil, error)
-                } else if let data = data {
-                    completion(data, nil)
+                if let err = error {
+                    completion(nil, err)
+                } else if let respData = data {
+                    completion(respData, nil)
                 } else {
                     completion(nil, makeError("Empty response from server"))
                 }
@@ -56,3 +56,4 @@ class HTTPClient {
         return NSError(domain: "HTTPClient", code: -1, userInfo: [NSLocalizedDescriptionKey: message])
     }
 }
+
